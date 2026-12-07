@@ -40,14 +40,14 @@ export class MapBoardComponent {
   readonly occupyAmount = signal<number>(0);
 
   // Controllo visibilità del Popup Centrale dei Dadi
-  readonly dismissedCombatTimestamp = signal<number | null>(null);
+  readonly dismissedCombatId = signal<number | null>(null);
 
   readonly graph = computed(() => buildMapGraph(this.gameState().mapVariant));
 
   readonly isCombatModalVisible = computed(() => {
     const cmb = this.gameState().lastCombat;
     if (!cmb) return false;
-    return this.dismissedCombatTimestamp() !== cmb.timestamp;
+    return this.dismissedCombatId() !== cmb.id;
   });
 
   readonly nextTradeBonus = computed(() => getCardTradeBonus(this.gameState().cardTradesCount));
@@ -275,7 +275,7 @@ export class MapBoardComponent {
     const toId = this.targetId();
     if (!fromId || !toId) return;
 
-    this.dismissedCombatTimestamp.set(null);
+    this.dismissedCombatId.set(null);
     const res = this.gateway.dispatch({
       type: 'ATTACK',
       playerId: this.activePlayer().id,
@@ -299,7 +299,7 @@ export class MapBoardComponent {
   closeCombatModal(): void {
     const cmb = this.gameState().lastCombat;
     if (cmb) {
-      this.dismissedCombatTimestamp.set(cmb.timestamp);
+      this.dismissedCombatId.set(cmb.id);
     }
   }
 

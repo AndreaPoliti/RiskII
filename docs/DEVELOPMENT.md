@@ -1,0 +1,67 @@
+# Development
+
+## Requirements
+
+- Node.js. The deploy workflow uses version 26.
+- pnpm, declared in `package.json` as `packageManager: pnpm@12.16.1`.
+
+## Scripts
+
+| Command | Runs |
+| --- | --- |
+| `pnpm start` | `ng serve` on `http://localhost:4200/`. |
+| `pnpm build` | `ng build`, production by default, into `dist/Risk2/browser`. |
+| `pnpm watch` | Development build in watch mode. |
+| `pnpm test` | `ng test` with Vitest and jsdom. |
+| `pnpm ng test --watch=false` | Single test run, for CI or scripts. |
+
+## TypeScript
+
+`tsconfig.json` enables `strict`, `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and `noFallthroughCasesInSwitch`.
+Angular strict injection and input access checks are on.
+Path aliases: `@engine/*`, `@services/*`, `@app/*`.
+
+## Formatting
+
+Prettier with `printWidth: 100`, single quotes, and the Angular parser for HTML.
+`.editorconfig` sets the base whitespace rules.
+
+## Git hooks
+
+`pnpm install` runs `husky` through the `prepare` script.
+`.husky/commit-msg` and `.husky/pre-push` call `rule-mcp commit-lint`.
+Commits must follow Conventional Commits, `type(scope): subject`.
+If `rule-mcp` is not on the `PATH`, the hook prints a warning and lets the commit through.
+
+## Tests
+
+Current state, checked with `pnpm ng test --watch=false` on 2026-12-07: 8 files, 45 tests, all green.
+
+| Spec | Covers |
+| --- | --- |
+| `engine/map/map-graph.helper.spec.ts` | Territory counts and graph symmetry on both variants. |
+| `engine/utils/prng.spec.ts` | PRNG reproducibility per seed, resume from state, dice range, shuffle. |
+| `engine/risk-engine.spec.ts` | Determinism, combat ids, card bonus, forced trade, hidden hands, a scripted game to `GAME_OVER`. |
+| `services/gateway/local-session.gateway.spec.ts` | P2P secrets and binding, room codes, spectator and AI views, HotSeat. |
+| `app/**` specs | The root component, the board, the lobby and the HotSeat dialog. |
+
+UI and gateway specs replace `GameStorageService` with `FakeGameStorage`, because jsdom has no IndexedDB.
+
+## Deployment
+
+`.github/workflows/deploy.yml` deploys to GitHub Pages on every push to `master` and on manual dispatch.
+
+1. Check out the code, set up pnpm from the `packageManager` field, and Node 26 with the pnpm cache.
+2. Run `pnpm install --frozen-lockfile`.
+3. Build with `--configuration production --base-href "/<repository name>/"`.
+4. Copy `index.html` to `404.html` for client-side routing.
+5. Upload `dist/Risk2/browser` and deploy it.
+
+`pnpm-lock.yaml` is the only lock file.
+
+## Conventions for contributors
+
+- Read [SPEC.md](SPEC.md) for domain rules and `CLAUDE.md` for the code rules.
+- Keep `src/engine/` free of Angular, DOM, storage and non-seeded randomness.
+- Send every game action as a `GameCommand` through the gateway.
+- Record structural decisions in [adr/](adr/).

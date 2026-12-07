@@ -15,6 +15,9 @@ export interface LobbySlotInfo {
   isOnlineConnected?: boolean;
 }
 
+/** A lobby slot as guests receive it: the client secret never leaves the host. */
+export type PublicLobbySlot = Omit<LobbySlotInfo, 'assignedClientSecretId'>;
+
 // Messaggi inviati dai Guest -> Host
 export type ClientToHostMessage =
   | {
@@ -40,7 +43,7 @@ export type HostToClientMessage =
       type: 'LOBBY_SYNC';
       roomCode: string;
       mapVariant: MapVariant;
-      slots: LobbySlotInfo[];
+      slots: PublicLobbySlot[];
       yourPlayerId: string | null;
       isGameInProgress: boolean;
     }

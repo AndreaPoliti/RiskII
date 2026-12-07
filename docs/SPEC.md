@@ -183,27 +183,27 @@ In modalità Classica, i giocatori agiscono uno alla volta secondo un ordine tur
 
 ### 5.1 Fase 1: Rinforzo (`CLASSIC_REINFORCE`)
 
-1. **Calcolo Armate Base:** Il giocatore riceve un numero di armate pari a:
-   $$R_{\text{base}} = \max\left(3, \left\lfloor \frac{T_{\text{owned}}}{3} \right\rfloor\right) + \sum_{c \in C_{\text{owned}}} \text{Bonus}(c)$$
-   dove $T_{\text{owned}}$ è il numero di territori posseduti all'inizio del turno e $C_{\text{owned}}$ i continenti posseduti interamente.
+1. **Calcolo Armate Base (house rule Risk II, [ADR 006](adr/006-apply-risk-ii-house-rules-for-reinforcements-and-tactical-moves.md)):** Il giocatore riceve un numero di armate pari a:
+   $$R_{\text{base}} = \max\left(3, \left\lfloor \frac{T_{\text{owned}} + E_{\text{max}}}{3} \right\rfloor\right) + \sum_{c \in C_{\text{owned}}} \text{Bonus}(c)$$
+   dove $T_{\text{owned}}$ è il numero di territori posseduti all'inizio del turno, $E_{\text{max}}$ la dimensione del più grande gruppo di territori posseduti e connessi tra loro (impero connesso) e $C_{\text{owned}}$ i continenti posseduti interamente.
 2. **Scambio Carte:** Se il giocatore possiede un tris valido di carte (3 simboli uguali, 3 simboli diversi, oppure 2 carte + 1 Jolly), può scambiarle per armate aggiuntive. Se il giocatore possiede almeno $5$ carte in mano, lo scambio è **obbligatorio** prima di poter attaccare.
-3. **Bonus Territorio Carta:** Se una o più carte del tris scambiato raffigurano un territorio attualmente posseduto dal giocatore, vengono aggiunte $+2$ armate direttamente su uno di quei territori (massimo una volta per tris scambiato).
-4. **Piazzamento:** Il giocatore distribuisce liberamente tutte le armate nel proprio pool sui territori che controlla.
+3. **Bonus Territorio Carta:** Per **ogni** carta del tris scambiato che raffigura un territorio attualmente posseduto dal giocatore, vengono aggiunte $+2$ armate direttamente su quel territorio. Queste armate non passano dal pool e non contano nel limite di piazzamento.
+4. **Piazzamento (house rule Risk II):** Il giocatore distribuisce tutte le armate del proprio pool sui territori che controlla, ma ogni territorio può ricevere al massimo $1 + N_{\text{amici}}$ armate per turno, dove $N_{\text{amici}}$ è il numero di territori confinanti posseduti dal giocatore. Se tutti i territori hanno esaurito la propria quota e restano armate nel pool, il limite decade.
 
 ### 5.2 Fase 2: Attacco (`CLASSIC_ATTACK`)
 
 1. Il giocatore può dichiarare attacchi da qualsiasi proprio territorio con almeno $2$ armate verso un territorio nemico adiacente.
 2. **Lancio Dadi Standard ($d6$):**
    - L'attaccante sceglie se lanciare $1, 2$ o $3$ dadi a 6 facce (deve avere almeno $\text{dadi} + 1$ armate nel territorio attaccante) oppure selezionare **Blitz** (risoluzione automatica fino alla conquista o all'esaurimento truppe).
-   - Il difensore lancia automaticamente $\min(2, A_{\text{difesa}})$ dadi a 6 facce.
-   - I dadi vengono ordinati in modo decrescente ($A_1 \ge A_2 \ge A_3$ e $D_1 \ge D_2$). Si confrontano le coppie $(A_1, D_1)$ e, se entrambi hanno lanciato almeno 2 dadi, $(A_2, D_2)$.
+   - Il difensore lancia automaticamente $\min(3, A_{\text{difesa}})$ dadi a 6 facce (house rule Risk II).
+   - I dadi vengono ordinati in modo decrescente ($A_1 \ge A_2 \ge A_3$ e $D_1 \ge D_2 \ge D_3$). Si confrontano le coppie $(A_i, D_i)$ fino al minimo tra il numero di dadi dell'attaccante e quello del difensore.
    - Per ogni coppia: se $A_i > D_i$, il difensore perde $1$ armata; se $A_i \le D_i$, l'attaccante perde $1$ armata (i pareggi favoriscono sempre la difesa).
 3. **Conquista e Occupazione:** Se le armate del difensore scendono a $0$, l'attaccante conquista il territorio e deve spostarvi un numero di armate compreso tra il numero di dadi usati nell'ultimo tiro e $A_{\text{origine}} - 1$.
-4. **Eliminazione Giocatore:** Se un giocatore perde il suo ultimo territorio, viene eliminato dalla partita. L'attaccante che lo ha eliminato eredita immediatamente tutte le sue carte Risk. Se questo porta la mano dell'attaccante a $\ge 6$ carte, deve effettuare immediatamente degli scambi fino a scendere sotto 5 carte e piazzare i relativi rinforzi prima di proseguire la fase di attacco.
+4. **Eliminazione Giocatore:** Se un giocatore perde il suo ultimo territorio, viene eliminato dalla partita. L'attaccante che lo ha eliminato eredita immediatamente tutte le sue carte Risk. Se questo porta la mano dell'attaccante a $\ge 6$ carte, deve effettuare immediatamente degli scambi fino a scendere sotto 5 carte e piazzare i relativi rinforzi prima di proseguire la fase di attacco. Il motore torna alla fase `DEPLOY` dopo l'occupazione: la regola delle 5 carte impone gli scambi e, piazzate tutte le armate, il turno riprende dalla fase di attacco.
 
 ### 5.3 Fase 3: Movimento Tattico (`CLASSIC_TACTICAL_MOVE`)
 
-- **Regola Specifica di Risk II:** A differenza di alcune varianti da tavolo che permettono spostamenti lungo catene di territori connessi, in _Risk II_ è consentito **un solo movimento tattico per turno** di un qualsiasi numero di armate (lasciandone almeno $1$ sul territorio di partenza) **esclusivamente tra due territori direttamente confinanti** controllati dal giocatore.
+- **Regola Specifica di Risk II (house rule, [ADR 006](adr/006-apply-risk-ii-house-rules-for-reinforcements-and-tactical-moves.md)):** A differenza di alcune varianti da tavolo che permettono spostamenti lungo catene di territori connessi, in _Risk II_ il movimento tattico parte da **un solo territorio di origine per turno**. Da quel territorio il giocatore può inviare armate a **uno o più territori direttamente confinanti** che controlla, lasciando sempre almeno $1$ armata sul territorio di partenza. Il primo spostamento blocca l'origine per il resto del turno.
 
 ### 5.4 Fase 4: Pescaggio Carta (`CLASSIC_CARD_DRAW`)
 

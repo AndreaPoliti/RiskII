@@ -324,7 +324,7 @@
           }})...
         </h3>
         @if (gameState().lastCombat; as cmb) {
-          <button class="btn-action" (click)="dismissedCombatTimestamp.set(null)">
+          <button class="btn-action" (click)="dismissedCombatId.set(null)">
             🎲 Vedi Ultimo Scontro ({{ graph().territories[cmb.fromId].name }} vs
             {{ graph().territories[cmb.toId].name }})
           </button>
@@ -433,7 +433,7 @@
               <button class="btn-secondary" (click)="clearSelection()">Annulla</button>
             }
             @if (gameState().lastCombat) {
-              <button class="btn-action" (click)="dismissedCombatTimestamp.set(null)">
+              <button class="btn-action" (click)="dismissedCombatId.set(null)">
                 📊 Ultimo Scontro
               </button>
             }

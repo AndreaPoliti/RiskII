@@ -1,0 +1,65 @@
+/*
+ * HotSeat handoff dialog.
+ * Covers the board between two human turns on a shared device, so the next
+ * player never sees the previous hand. Element selectors only.
+ */
+
+/* ---- Dialog ---- */
+dialog {
+  display: none;
+  max-width: 28rem;
+  padding: 1.5rem;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #111c2d;
+  color: #f8fafc;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+dialog::backdrop {
+  background: rgba(9, 16, 29, 0.97);
+  backdrop-filter: blur(8px);
+}
+
+/* ---- Content ---- */
+h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+button {
+  align-self: flex-end;
+  padding: 0.6rem 1.1rem;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #f8fafc;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d4ed8;
+}
+
+button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}

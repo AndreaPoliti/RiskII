@@ -28,15 +28,19 @@ export class RiskEngine {
     this.state = structuredClone(initialState);
     this.state.deployedThisTurn ??= {};
     this.state.fortifySourceId ??= null;
+    this.state.combatSequence ??= 0;
+    if (this.state.lastCombat) {
+      this.state.lastCombat.id ??= 0;
+    }
     this.graph = buildMapGraph(this.state.mapVariant);
   }
 
   static createNewGame(options: {
     mapVariant: MapVariant;
     players: PlayerConfig[];
-    seed?: number;
+    seed: number;
   }): RiskEngine {
-    const seed = options.seed ?? Date.now();
+    const seed = options.seed;
     const rng = new SeededRng(seed);
     const graph = buildMapGraph(options.mapVariant);
 
@@ -105,6 +109,7 @@ export class RiskEngine {
       deck,
       discardPile: [],
       cardTradesCount: 0,
+      combatSequence: 0,
       pendingOccupation: null,
       lastCombat: null,
       lastReinforcementBreakdown: breakdown,
@@ -122,22 +127,24 @@ export class RiskEngine {
     return this.graph;
   }
 
-  public getPlayerView(viewerId?: string): PlayerViewState {
+  /**
+   * Projects the state for one viewer: only the viewer's hand stays visible.
+   * A null viewer is a spectator and sees no hand at all.
+   */
+  public getPlayerView(viewerId: string | null): PlayerViewState {
     const { rngState: _, deck, discardPile: __, ...view } = structuredClone(this.state);
 
-    if (viewerId) {
-      view.players = view.players.map((p) => {
-        if (p.id === viewerId) return p;
-        return {
-          ...p,
-          cards: p.cards.map((_, idx) => ({
-            id: `hidden_${p.id}_${idx}`,
-            territoryId: null,
-            symbol: 'INFANTRY',
-          })),
-        };
-      });
-    }
+    view.players = view.players.map((p) => {
+      if (viewerId !== null && p.id === viewerId) return p;
+      return {
+        ...p,
+        cards: p.cards.map((_, idx) => ({
+          id: `hidden_${p.id}_${idx}`,
+          territoryId: null,
+          symbol: 'INFANTRY',
+        })),
+      };
+    });
 
     return {
       ...view,
@@ -146,6 +153,13 @@ export class RiskEngine {
   }
 
   public dispatch(command: GameCommand): ActionResult {
+    const error = this.execute(command);
+    const state = this.getPlayerView(command.playerId);
+    return error === null ? { success: true, state } : { success: false, error, state };
+  }
+
+  /** Applies the command and returns an error message, or null on success. */
+  private execute(command: GameCommand): string | null {
     if (this.state.phase === 'GAME_OVER') {
       return this.fail('La partita è già terminata.');
     }
@@ -175,7 +189,7 @@ export class RiskEngine {
 
   // ================= HANDLER DELLE FASI =================
 
-  private handleTradeCards(cardIds: [string, string, string]): ActionResult {
+  private handleTradeCards(cardIds: [string, string, string]): string | null {
     if (this.state.phase !== 'DEPLOY') {
       return this.fail('Puoi giocare un Tris di carte solo nella fase di Rinforzo.');
     }
@@ -216,7 +230,7 @@ export class RiskEngine {
     return this.ok();
   }
 
-  private handleDeploy(territoryId: TerritoryId, armies: number): ActionResult {
+  private handleDeploy(territoryId: TerritoryId, armies: number): string | null {
     if (this.state.phase !== 'DEPLOY') {
       return this.fail('Puoi piazzare rinforzi solo nella fase di Rinforzo.');
     }
@@ -270,7 +284,7 @@ export class RiskEngine {
     toId: TerritoryId,
     mode: 'SINGLE' | 'BLITZ',
     requestedDice?: 1 | 2 | 3,
-  ): ActionResult {
+  ): string | null {
     if (this.state.phase !== 'ATTACK') {
       return this.fail('Non sei nella fase di Attacco.');
     }
@@ -369,10 +383,14 @@ export class RiskEngine {
       }
 
       this.checkPlayerElimination(defenderPlayerId, player);
+      if (this.state.phase === 'ATTACK') {
+        this.resumeAttackAfterConquest(player);
+      }
     }
 
+    this.state.combatSequence += 1;
     const report: CombatReport = {
-      timestamp: Date.now(),
+      id: this.state.combatSequence,
       fromId,
       toId,
       attackerPlayerId: player.id,
@@ -392,7 +410,7 @@ export class RiskEngine {
     return this.ok();
   }
 
-  private handleOccupy(additionalArmies: number): ActionResult {
+  private handleOccupy(additionalArmies: number): string | null {
     if (this.state.phase !== 'OCCUPY' || !this.state.pendingOccupation) {
       return this.fail('Nessuna occupazione in sospeso.');
     }
@@ -409,14 +427,12 @@ export class RiskEngine {
     }
 
     this.state.pendingOccupation = null;
-    if ((this.state.phase as string) !== 'GAME_OVER') {
-      this.state.phase = 'ATTACK';
-    }
+    this.resumeAttackAfterConquest(this.state.players[this.state.activePlayerIndex]);
 
     return this.ok();
   }
 
-  private handleEndAttackPhase(): ActionResult {
+  private handleEndAttackPhase(): string | null {
     if (this.state.phase !== 'ATTACK') {
       return this.fail('Puoi passare alla fortificazione solo dalla fase di Attacco.');
     }
@@ -431,7 +447,7 @@ export class RiskEngine {
    * verso PIÙ territori confinanti in tuo possesso nello stesso turno, purché
    * rimanga almeno 1 armata nel territorio di origine.
    */
-  private handleFortify(fromId: TerritoryId, toId: TerritoryId, armies: number): ActionResult {
+  private handleFortify(fromId: TerritoryId, toId: TerritoryId, armies: number): string | null {
     if (this.state.phase !== 'FORTIFY') {
       return this.fail('Non sei nella fase di Spostamento Strategico.');
     }
@@ -472,7 +488,7 @@ export class RiskEngine {
     return this.ok();
   }
 
-  private handleEndTurn(): ActionResult {
+  private handleEndTurn(): string | null {
     if (this.state.phase === 'DEPLOY' || this.state.phase === 'OCCUPY') {
       return this.fail('Completa prima la fase corrente.');
     }
@@ -548,11 +564,21 @@ export class RiskEngine {
     }
   }
 
-  private ok(): ActionResult {
-    return { success: true, state: this.getPlayerView() };
+  /**
+   * After a conquest the attack goes on, unless inherited cards brought the hand
+   * to 6 or more (SPEC 5.2.4): then the player returns to DEPLOY, where the
+   * 5-card rule forces trades and the traded armies must be placed first.
+   */
+  private resumeAttackAfterConquest(player: PlayerState): void {
+    if (this.state.phase === 'GAME_OVER') return;
+    this.state.phase = player.cards.length >= 6 ? 'DEPLOY' : 'ATTACK';
   }
 
-  private fail(error: string): ActionResult {
-    return { success: false, error, state: this.getPlayerView() };
+  private ok(): null {
+    return null;
+  }
+
+  private fail(error: string): string {
+    return error;
   }
 }

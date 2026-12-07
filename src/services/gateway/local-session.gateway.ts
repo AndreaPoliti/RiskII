@@ -16,11 +16,40 @@ import {
   HostToClientMessage,
   LobbySlotInfo,
   NetworkMode,
+  PublicLobbySlot,
 } from '@services/network/p2p.models';
 import { GameStorageService, SavedGameRecord } from '@services/storage/game-storage.service';
 
 const PEER_PREFIX = 'risik2-p2p-room-';
 const SECRET_STORAGE_KEY = 'risik2_client_secret_id';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** Room code alphabet without the look-alike characters 0, O, 1 and I. */
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_LENGTH = 6;
+
+/** Creates a room code such as RSK-7KQ2MX from the Web Crypto random source. */
+export function createRoomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));
+  // 256 is a multiple of the 32-character alphabet, so the modulo is unbiased.
+  const body = Array.from(bytes, (b) => ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]).join('');
+  return `RSK-${body}`;
+}
+
+/** Creates a seed for a new match; the engine itself never reads a random source. */
+function createGameSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+/** Keeps only the PlayerConfig fields, so lobby secrets never enter the game state. */
+function toPlayerConfig(slot: PlayerConfig): PlayerConfig {
+  const { id, name, color, isAi, aiGeneralId } = slot;
+  return aiGeneralId ? { id, name, color, isAi, aiGeneralId } : { id, name, color, isAi };
+}
+
+/** Removes the client secret from each slot before the slots leave the host. */
+function toPublicSlots(slots: LobbySlotInfo[]): PublicLobbySlot[] {
+  return slots.map(({ assignedClientSecretId: _, ...slot }) => slot);
+}
 
 const PEER_CONFIG = {
   config: {
@@ -85,6 +114,9 @@ export class LocalSessionGateway {
   readonly lobbySlots = signal<LobbySlotInfo[]>(structuredClone(DEFAULT_PLAYERS));
   readonly lobbyMapVariant = signal<MapVariant>('RISK_II_48');
 
+  /** HotSeat: the human who confirmed sitting at the device for the current turn. */
+  private readonly hotSeatConfirmedId = signal<string | null>(null);
+
   readonly activePlayer = computed(() => {
     const s = this.state();
     return s.players[s.activePlayerIndex];
@@ -97,6 +129,7 @@ export class LocalSessionGateway {
    */
   readonly canActNow = computed(() => {
     if (this.isAiThinking()) return false;
+    if (this.hotSeatHandoffPlayer()) return false;
     const active = this.activePlayer();
     if (!active || active.isAi) return false;
 
@@ -116,14 +149,53 @@ export class LocalSessionGateway {
     return s.players.find((p) => p.id === myId) ?? this.activePlayer();
   });
 
+  /**
+   * HotSeat with two or more humans: the human whose turn it is, until they confirm
+   * that the device was handed to them. Every hand stays hidden meanwhile.
+   */
+  readonly hotSeatHandoffPlayer = computed(() => {
+    if (this.networkMode() !== 'OFFLINE' || this.isLobbyOpen()) return null;
+    const s = this.state();
+    if (s.phase === 'GAME_OVER') return null;
+    const active = s.players[s.activePlayerIndex];
+    if (!active || active.isAi || s.players.filter((p) => !p.isAi).length < 2) return null;
+    return active.id === this.hotSeatConfirmedId() ? null : active;
+  });
+
   constructor() {
     this.clientSecretId = this.getOrCreateClientSecret();
     this.engine = RiskEngine.createNewGame({
       mapVariant: 'RISK_II_48',
-      players: DEFAULT_PLAYERS,
+      players: DEFAULT_PLAYERS.map(toPlayerConfig),
+      seed: createGameSeed(),
     });
-    this.state.set(this.engine.getPlayerView());
+    this.refreshLocalView();
     void this.refreshSavesList();
+  }
+
+  /** HotSeat: the active human confirms they hold the device, and their hand is shown. */
+  confirmHotSeatHandoff(): void {
+    const player = this.hotSeatHandoffPlayer();
+    if (!player) return;
+    this.hotSeatConfirmedId.set(player.id);
+    this.refreshLocalView();
+  }
+
+  /**
+   * Who looks at this screen. HOST: its own seat. OFFLINE: the only human, or the
+   * active human once the HotSeat handoff is confirmed; otherwise a spectator.
+   */
+  private localViewerId(): string | null {
+    if (this.networkMode() === 'HOST') return this.localPlayerId();
+    const full = this.engine.getFullState();
+    const humans = full.players.filter((p) => !p.isAi);
+    if (humans.length === 1) return humans[0].id;
+    const active = full.players[full.activePlayerIndex];
+    return !active.isAi && active.id === this.hotSeatConfirmedId() ? active.id : null;
+  }
+
+  private refreshLocalView(): void {
+    this.state.set(this.engine.getPlayerView(this.localViewerId()));
   }
 
   // ================= GESTIONE MULTIPLAYER P2P (HOST & GUEST) =================
@@ -133,7 +205,7 @@ export class LocalSessionGateway {
    */
   hostOnlineRoom(hostName: string): void {
     this.disconnectNetwork();
-    const shortCode = `RSK-${Math.floor(1000 + Math.random() * 9000)}`;
+    const shortCode = createRoomCode();
     const fullPeerId = `${PEER_PREFIX}${shortCode}`;
 
     this.connectionStatus.set('Creazione stanza P2P in corso...');
@@ -248,25 +320,32 @@ export class LocalSessionGateway {
   // ================= LOGICA INTERNA HOST P2P =================
 
   private setupHostIncomingConnection(conn: DataConnection): void {
+    // The connection is bound to the secret of its first JOIN_LOBBY: secrets in
+    // later messages are ignored, so a guest cannot act with another seat's secret.
     let guestSecret: string | null = null;
 
     conn.on('data', (raw) => {
       const msg = raw as ClientToHostMessage;
-      guestSecret = msg.clientSecretId;
-      this.guestConnections.set(guestSecret, conn);
 
-      if (msg.type === 'JOIN_LOBBY') {
-        this.assignOrReconnectGuestSlot(msg.clientSecretId, msg.playerName);
+      if (guestSecret === null) {
+        if (msg.type !== 'JOIN_LOBBY' || typeof msg.clientSecretId !== 'string') return;
+        if (msg.clientSecretId === this.clientSecretId) return;
+        guestSecret = msg.clientSecretId;
+        this.guestConnections.set(guestSecret, conn);
+        this.assignOrReconnectGuestSlot(guestSecret, msg.playerName);
         this.broadcastLobbyFromHost();
         // Se la partita è già iniziata, sincronizza subito la mappa al Guest!
         if (!this.isLobbyOpen()) {
           this.broadcastGameStateFromHost();
         }
-      } else if (msg.type === 'CLAIM_SLOT') {
-        this.assignGuestToSpecificSlot(msg.clientSecretId, msg.slotId, msg.playerName);
+        return;
+      }
+
+      if (msg.type === 'CLAIM_SLOT') {
+        this.assignGuestToSpecificSlot(guestSecret, msg.slotId, msg.playerName);
         this.broadcastLobbyFromHost();
       } else if (msg.type === 'GAME_COMMAND') {
-        this.handleRemoteGuestCommand(msg.clientSecretId, msg.command, conn);
+        this.handleRemoteGuestCommand(guestSecret, msg.command, conn);
       }
     });
 
@@ -322,7 +401,10 @@ export class LocalSessionGateway {
   private assignGuestToSpecificSlot(secretId: string, slotId: string, name: string): void {
     const slots = structuredClone(this.lobbySlots());
     const target = slots.find((s) => s.id === slotId);
-    if (!target || target.assignedClientSecretId === this.clientSecretId) return;
+    // A seat held by the host or by another guest cannot be taken over.
+    if (!target || (target.assignedClientSecretId && target.assignedClientSecretId !== secretId)) {
+      return;
+    }
 
     // Libera il vecchio slot del Guest
     for (const s of slots) {
@@ -381,7 +463,7 @@ export class LocalSessionGateway {
         type: 'LOBBY_SYNC',
         roomCode: code,
         mapVariant: this.lobbyMapVariant(),
-        slots,
+        slots: toPublicSlots(slots),
         yourPlayerId: assignedSlot?.id ?? null,
         isGameInProgress: !this.isLobbyOpen(),
       };
@@ -395,10 +477,10 @@ export class LocalSessionGateway {
 
     for (const [secretId, conn] of this.guestConnections.entries()) {
       const assignedSlot = slots.find((s) => s.assignedClientSecretId === secretId);
-      const viewerId = assignedSlot?.id;
+      const viewerId = assignedSlot?.id ?? null;
       const msg: HostToClientMessage = {
         type: 'STATE_SYNC',
-        yourPlayerId: viewerId ?? null,
+        yourPlayerId: viewerId,
         state: this.engine.getPlayerView(viewerId),
         isAiThinking: this.isAiThinking(),
         isLobbyOpen: this.isLobbyOpen(),
@@ -437,10 +519,13 @@ export class LocalSessionGateway {
     if (this.networkMode() === 'GUEST') return;
 
     this.clearAiTimer();
-    this.engine = RiskEngine.createNewGame({ mapVariant, players });
-    const viewerId =
-      this.networkMode() === 'HOST' ? (this.localPlayerId() ?? undefined) : undefined;
-    this.state.set(this.engine.getPlayerView(viewerId));
+    this.engine = RiskEngine.createNewGame({
+      mapVariant,
+      players: players.map(toPlayerConfig),
+      seed: createGameSeed(),
+    });
+    this.hotSeatConfirmedId.set(null);
+    this.refreshLocalView();
     this.lastError.set(null);
     this.isLobbyOpen.set(false);
 
@@ -472,11 +557,10 @@ export class LocalSessionGateway {
     });
     this.lobbySlots.set(syncedSlots);
 
-    const viewerId =
-      this.networkMode() === 'HOST' ? (this.localPlayerId() ?? undefined) : undefined;
-    this.state.set(this.engine.getPlayerView(viewerId));
-    this.lastError.set(null);
+    this.hotSeatConfirmedId.set(null);
     this.isLobbyOpen.set(false);
+    this.refreshLocalView();
+    this.lastError.set(null);
 
     this.broadcastLobbyFromHost();
     this.broadcastGameStateFromHost();
@@ -510,9 +594,7 @@ export class LocalSessionGateway {
 
     // Esecuzione autoritativa (OFFLINE oppure HOST)
     const result = this.engine.dispatch(command);
-    const viewerId =
-      this.networkMode() === 'HOST' ? (this.localPlayerId() ?? undefined) : undefined;
-    this.state.set(this.engine.getPlayerView(viewerId));
+    this.refreshLocalView();
     this.lastError.set(result.error ?? null);
 
     if (result.success) {
@@ -568,16 +650,16 @@ export class LocalSessionGateway {
     this.broadcastGameStateFromHost();
 
     this.aiTimer = setTimeout(() => {
-      const cmd = computeNextAiCommand(this.engine.getPlayerView(), this.engine.getMapGraph());
+      // The AI sees only its own PlayerViewState, as SPEC 7.1 requires.
+      const aiView = this.engine.getPlayerView(active.id);
+      const cmd = computeNextAiCommand(aiView, this.engine.getMapGraph());
       const res = this.engine.dispatch(cmd);
 
       if (!res.success) {
         this.engine.dispatch({ type: 'END_TURN', playerId: active.id });
       }
 
-      const viewerId =
-        this.networkMode() === 'HOST' ? (this.localPlayerId() ?? undefined) : undefined;
-      this.state.set(this.engine.getPlayerView(viewerId));
+      this.refreshLocalView();
 
       this.persistAutosave();
       this.broadcastGameStateFromHost();
@@ -594,8 +676,9 @@ export class LocalSessionGateway {
 
   private getOrCreateClientSecret(): string {
     const existing = localStorage.getItem(SECRET_STORAGE_KEY);
-    if (existing) return existing;
-    const generated = `secret_${Math.random().toString(36).substring(2, 10)}_${Date.now()}`;
+    // Older builds stored a guessable Math.random secret: replace it.
+    if (existing && UUID_PATTERN.test(existing)) return existing;
+    const generated = crypto.randomUUID();
     localStorage.setItem(SECRET_STORAGE_KEY, generated);
     return generated;
   }
