@@ -31,7 +31,7 @@ Out of scope: `gameMode: 'SAME_TIME'` (Epic 3, WS6-T4) and a custom selection of
 
 - [x] WS1-T1 Add `GameSettings` to `FullGameState` and `createNewGame`, with defaults for old saves.
 - [x] WS1-T2 Starting armies from SPEC 4.2 for 2 to 8 players on 42 and 48 territories.
-- [ ] WS1-T3 Lobby: up to 8 slots, 8 colors, settings controls; settings travel in `LOBBY_SYNC`.
+- [x] WS1-T3 Lobby: up to 8 slots, 8 colors, settings controls; settings travel in `LOBBY_SYNC`.
 
 ## WS2 Card trade mode
 
@@ -60,8 +60,8 @@ Out of scope: `gameMode: 'SAME_TIME'` (Epic 3, WS6-T4) and a custom selection of
 ## WS7 AI, UI and docs
 
 - [x] WS7-T1 AI moves for every setup phase, bids, capital choice and mission claims.
-- [ ] WS7-T2 UI for setup phases, auction, capital, mission and the settings summary.
-- [ ] WS7-T3 SPEC 4.1 and 8 updated for the open auction; docs and ADR.
+- [x] WS7-T2 UI for setup phases, auction, capital, mission and the settings summary.
+- [x] WS7-T3 SPEC 4.1 and 8 updated for the open auction; docs and ADR.
 
 ## Dependency graph
 

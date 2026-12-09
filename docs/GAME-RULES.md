@@ -29,19 +29,20 @@ Only the active player may send commands. SPEC names the phases `CLASSIC_REINFOR
 
 ## Setup
 
-Starting armies per player depend only on the player count:
+Starting armies follow the SPEC 4.2 table for 2 to 8 players on both maps (`getStartingArmies`).
 
-| Players | Armies |
+| Setting | Rule |
 | --- | --- |
-| 2 | 40. |
-| 3 | 35. |
-| 4 | 30. |
-| 5 | 25. |
-| 6 | 20. |
-| Other | 30. |
+| `RANDOM` | Territories are dealt at random, one army each. |
+| `GRAB` | Players claim one free territory each, in turn, until the map is full. |
+| `ELECTION` | Open auction of 1000 points each, lots in PRNG order from a bid of 0, raises of +5 or +10. |
+| `AUTOMATIC` | Remaining armies are spread at random on owned territories. |
+| `MANUAL` | Each player places the whole remaining pool in turn, with no per-territory cap. |
 
-SPEC 4.2 adds 7 and 8 players and higher values on the 48 territory map. Neither is implemented.
-Territories are dealt at random (SPEC `RANDOM` mode) and armies are spread at random (SPEC `AUTOMATIC` mode).
+ELECTION details: a lot lasts at most 60 s. After 5 s with no raise a visible 5 s countdown starts, then the lot goes
+to the high bidder, who pays the bid. A lot with no bid is requeued once, then goes to the player with the fewest
+territories (PRNG breaks ties). Unspent points give no bonus. The leader cannot raise their own bid.
+A player left without territories after allocation is eliminated before the first turn.
 
 ## Reinforcements
 
@@ -69,7 +70,7 @@ The quota is not part of SPEC. It is a house rule.
 | Rule | Implementation | SPEC 5.1 |
 | --- | --- | --- |
 | Valid set | Three equal, three different, or any set with a joker | Same. |
-| Value | Global scale 4, 6, 8, 10, 12, 15, then +5 per trade | Same as `ASCENDING`. |
+| Value | `ASCENDING`: global scale 4, 6, 8, 10, 12, 15, then +5. `FIXED_SET`: infantry 4, cavalry 6, artillery 8, mixed or joker 10 | Same. |
 | Owned card territory | +2 armies placed directly on every owned territory shown on the set | Once per card. |
 | Forced trade | At 5 or more cards, `DEPLOY_ARMIES` is refused until a trade | Same. |
 
@@ -97,7 +98,17 @@ The deck has one card per map territory plus 2 jokers. Symbols cycle infantry, c
 - A player with no territory left is marked eliminated, and the conqueror takes all their cards.
 - When the conqueror then holds 6 or more cards, the phase returns to `DEPLOY` after the occupation.
   The 5-card rule forces trades, and the attack resumes once every traded army is placed (SPEC 5.2.4).
-- The last player standing wins and the phase becomes `GAME_OVER`.
+- The match ends with `GAME_OVER` when the `victoryCondition` of SPEC 4.1 is met:
+
+| Goal | Rule |
+| --- | --- |
+| `DOMINATION_100` | Last player standing. |
+| `DOMINATION_80` | 34 of 42 or 38 of 48 territories at the end of the own turn. |
+| `DOMINATION_60` | 25 of 42 or 33 of 48 territories at the end of the own turn. |
+| `MISSION` | `CLAIM_MISSION_VICTORY` once the secret mission is met. The deck mixes continent pairs, territory counts and eliminations. |
+| `CAPITAL` | Keep the own capital and hold the enemy capitals required: all with 2-3 players, 2 with 4, 3 with 5-6, 4 with 7-8. |
+
+Every goal also ends the match when a single player is left.
 - Only total domination exists. SPEC 4.1 also lists 80 and 60 percent domination, missions and capitals.
 
 ## Tactical move
