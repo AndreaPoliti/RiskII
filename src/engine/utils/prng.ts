@@ -10,6 +10,11 @@ export interface PrngResult {
 /**
  * Algoritmo Mulberry32: PRNG deterministico veloce a 32-bit.
  * Dato lo stesso stato iniziale, produce sempre la stessa sequenza su ogni browser/OS.
+ *
+ * Not a cryptographic generator, by design (ADR 001): it drives dice, shuffles and
+ * setup draws, and its state is saved so matches replay. The seed may come from a
+ * secure source, but no secret is derived from this output. Changing these mixing
+ * steps would change every sequence and break saved matches (issue #4).
  */
 export function nextRandom(state: number): PrngResult {
   let t = (state + 0x6d2b79f5) | 0;
