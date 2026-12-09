@@ -48,7 +48,8 @@ export interface DieDuelResult {
 }
 
 export interface CombatReport {
-  timestamp: number;
+  /** Sequential combat number within the match, from FullGameState.combatSequence. */
+  id: number;
   fromId: TerritoryId;
   toId: TerritoryId;
   attackerPlayerId: string;
@@ -88,6 +89,8 @@ export interface FullGameState {
   deck: TerritoryCard[];
   discardPile: TerritoryCard[];
   cardTradesCount: number;
+  /** Number of combats resolved so far; the source of CombatReport.id. */
+  combatSequence: number;
   pendingOccupation: PendingOccupation | null;
   lastCombat: CombatReport | null;
   lastReinforcementBreakdown: ReinforcementBreakdown | null;

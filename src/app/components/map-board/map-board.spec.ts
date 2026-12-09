@@ -1,16 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MapBoard } from './map-board';
+import { GameStorageService } from '@services/storage/game-storage.service';
+import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { MapBoardComponent } from './map-board';
 
-describe('MapBoard', () => {
-  let component: MapBoard;
-  let fixture: ComponentFixture<MapBoard>;
+describe('MapBoardComponent', () => {
+  let component: MapBoardComponent;
+  let fixture: ComponentFixture<MapBoardComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [MapBoard],
+      imports: [MapBoardComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(MapBoard);
+    fixture = TestBed.createComponent(MapBoardComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });
