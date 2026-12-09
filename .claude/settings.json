@@ -20,11 +20,11 @@
       "Bash(gh issue create *)",
       "Bash(gh issue comment *)",
       "Bash(git push *)",
+      "Bash(gh api *)",
       "Bash(gh release *)"
     ],
     "deny": [
       "Bash(gh auth *)",
-      "Bash(gh api *)",
       "Bash(gh secret *)",
       "Bash(gh variable *)",
       "Bash(gh repo delete *)",
