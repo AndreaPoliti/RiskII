@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how RisikII is built today, version 0.1.0.
+This document describes how RisikII is built today, version 0.2.0.
 The target architecture lives in [SPEC.md](SPEC.md), section 2. Differences are listed in [SPEC-GAP-ANALYSIS.md](SPEC-GAP-ANALYSIS.md).
 
 ## Layers
@@ -35,9 +35,14 @@ Path aliases are declared in `tsconfig.json`.
 | `map/risk2-map.data.ts` | Static data for 6 continents and 48 territories, with centroids and neighbors. |
 | `map/map-graph.helper.ts` | Graph build per variant, adjacency, largest connected empire, symmetry check. |
 | `rules/reinforcements.helper.ts` | Reinforcement formula and per-territory deploy quota. |
-| `rules/cards.helper.ts` | Deck creation, set validation, set search, trade value scale. |
+| `rules/cards.helper.ts` | Deck creation, set validation, set search, `ASCENDING` and `FIXED_SET` trade values. |
+| `rules/starting-armies.helper.ts` | Starting armies of SPEC 4.2 for 2 to 8 players. |
+| `rules/setup.helper.ts` | Territory claim, automatic deployment, ELECTION auction creation, fewest-territories pick. |
+| `rules/victory.helper.ts` | Domination thresholds, capital victory, mission check. |
+| `rules/missions.helper.ts` | Mission deck and deal. |
 | `utils/prng.ts` | Mulberry32 seeded PRNG (`nextRandom`, `SeededRng`). |
 | `ai/ai-bot.ts` | AI general profiles and `computeNextAiCommand`. |
+| `ai/ai-setup.ts` | AI moves for the setup phases (`computeSetupCommand`) and auction bids (`computeAiBid`). |
 
 No Angular import and no DOM access exist in the engine.
 The engine never reads the clock: the caller passes the seed, and combat reports are numbered by a counter.
@@ -47,11 +52,13 @@ The engine never reads the clock: the caller passes the seed, and combat reports
 | File | Responsibility |
 | --- | --- |
 | `gateway/game-session.gateway.ts` | `GameSessionGateway` interface: the signals and methods the UI may use. Components inject it through the `GAME_SESSION_GATEWAY` token, which resolves to `LocalSessionGateway`. |
-| `gateway/local-session.gateway.ts` | `LocalSessionGateway`: owns the engine, exposes state as signals, runs the AI loop, applies the lobby and P2P session rules, triggers saves. |
+| `gateway/local-session.gateway.ts` | `LocalSessionGateway`: owns the engine, exposes state as signals, runs the AI loop and the ELECTION auction clock, applies the lobby and P2P session rules, triggers saves. |
 | `network/peer-transport.ts` | `PeerTransport`: PeerJS peer lifecycle, room codes, one data connection per guest bound to its first `JOIN_LOBBY` secret, message routing. |
 | `network/p2p.models.ts` | Lobby slot type and the guest/host message unions. |
 | `storage/game-storage.service.ts` | `GameStorageService`: Dexie database for saves. |
+| `storage/fake-game-storage.ts` | `FakeGameStorage`: in-memory replacement used by specs, since jsdom has no IndexedDB. |
 | `pwa/pwa-installer.service.ts` | `PwaInstallerService`: install prompt, standalone and online detection. |
+| `ui/player-color-sheet.service.ts` | `PlayerColorSheetService`: writes each player and slot color as `--player-color` into a constructable stylesheet. |
 
 All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a plain class owned by `LocalSessionGateway`.
 
@@ -59,10 +66,15 @@ All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a pl
 
 | File | Responsibility |
 | --- | --- |
-| `app.ts`, `app.html` | Root component. Always shows the map, shows the lobby as an overlay when open. |
+| `app.ts`, `app.html` | Root component. Always shows the map and the HotSeat dialog, shows the lobby as an overlay when open. Creates `PlayerColorSheetService`. |
 | `app.config.ts` | Providers: global error listeners, empty router, service worker in production. |
-| `components/map-board/` | SVG map, top HUD, bottom phase panel, combat modal, card tray. |
-| `components/game-lobby/` | Lobby overlay: P2P bar, player slots, map variant, saves list, PWA install button. |
+| `components/map-board/` | SVG map, top HUD, bottom phase panel with the setup steps, combat modal, card tray, mission panel. |
+| `components/election-auction/` | ELECTION auction panel: current lot, high bid, countdown, +5 and +10 raises, budgets. |
+| `components/hot-seat-handoff/` | Modal `<dialog>` that covers the board until the next HotSeat human confirms. |
+| `components/game-lobby/` | Lobby overlay: P2P bar, map variant, match settings, player slots, saves list, PWA install button. |
+
+Templates use no CSS classes and no inline style bindings. Elements are tagged with `data-part` and other
+`data-*` attributes, and player colors reach CSS as `--player-color` through `PlayerColorSheetService`.
 
 Routing is unused: the router has an empty route table. The `isLobbyOpen` signal drives navigation.
 
@@ -92,6 +104,7 @@ sequenceDiagram
 5. The gateway publishes a fresh `PlayerViewState` in the `state` signal and sets `lastError`.
 6. On success it writes the autosave and broadcasts the new view to every guest.
 7. If the next active player is an AI, a 350 ms timer runs one AI command and repeats.
+   During the ELECTION auction the AI bids through the auction clock instead (see [MULTIPLAYER.md](MULTIPLAYER.md#election-auction-clock)).
 
 Inside one dispatch the engine mutates its state, but `getFullState` and `getPlayerView` return deep clones.
 Callers can never alias the internal state.
@@ -102,7 +115,7 @@ Callers can never alias the internal state.
 
 | Mode | Engine | Actor | Viewer id |
 | --- | --- | --- | --- |
-| `OFFLINE` | This browser | The human whose turn it is, after the HotSeat handoff | The only human, or the active human after the handoff; else `null`. |
+| `OFFLINE` | This browser | The human whose turn it is, after the HotSeat handoff; every human during the auction | The only human, or the active human after the handoff; else `null`. With two or more humans the auction is watched as a spectator. |
 | `HOST` | This browser, authoritative | Only the local player `p1` on this screen | `localPlayerId`. |
 | `GUEST` | The host browser | Only the slot assigned by the host | Received in `STATE_SYNC`. |
 
@@ -113,6 +126,7 @@ Details of the protocol are in [MULTIPLAYER.md](MULTIPLAYER.md).
 
 `RiskEngine.getPlayerView(viewerId)` removes `rngState`, `deck` and `discardPile`, and adds `deckCount`.
 Every player's cards except the viewer's are replaced with hidden placeholders.
+`missions` and `pendingCapitals` keep only the viewer's entry; revealed `capitals` stay public.
 A `null` viewer is a spectator and sees no hand. No call returns every hand.
 The AI receives its own view, and guests without a slot receive the spectator view.
 
@@ -129,8 +143,9 @@ These rules come from `CLAUDE.md` and [SPEC.md](SPEC.md) section 2.
 | No `Math.random()` in the engine, use `SeededRng` | Respected inside the engine. |
 | No `Date.now()` in the engine | Respected. `createNewGame` requires a seed. |
 | UI dispatches commands through a session gateway | Respected. Components inject the `GameSessionGateway` interface through `GAME_SESSION_GATEWAY`. |
-| UI reads only `PlayerViewState` | Respected; the view can still contain every hand, see above. |
+| UI reads only `PlayerViewState` | Respected. No view exposes another player's hand or mission. |
 | Standalone components, signals, new control flow | Respected. |
+| Zero CSS classes, zero inline styles | Respected. Angular Forms still adds its own `ng-*` status classes. |
 
 ## Runtime and build
 

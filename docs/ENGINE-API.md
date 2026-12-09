@@ -8,14 +8,15 @@ Source: `src/engine/risk-engine.ts`.
 
 | Member | Description |
 | --- | --- |
-| `static createNewGame({ mapVariant, players, seed, settings? })` | Builds a new match with `GameSettings` (default `DEFAULT_GAME_SETTINGS`): runs the automatic setup steps and stops at the first `SETUP_*` phase that needs players. |
-| `constructor(initialState: FullGameState)` | Restores a match from a saved state. Deep clones it and fills missing `deployedThisTurn` and `fortifySourceId`. |
+| `static createNewGame({ mapVariant, players, seed, settings? })` | Builds a new match with `GameSettings` merged over `DEFAULT_GAME_SETTINGS`: runs the automatic setup steps and stops at the first `SETUP_*` phase that needs players, or at the first `DEPLOY` turn. Throws for fewer than 2 or more than 8 players. |
+| `constructor(initialState: FullGameState)` | Restores a match from a saved state. Deep clones it and fills fields that older saves lack: `deployedThisTurn`, `fortifySourceId`, `combatSequence`, `settings`, `auction`, `pendingCapitals`, `capitals`, `missions`, `lastCombat.id`. |
 | `dispatch(command: GameCommand): ActionResult` | Validates and applies one command. |
 | `getPlayerView(viewerId: string \| null): PlayerViewState` | Returns a deep-cloned view without PRNG state and deck contents. Only the viewer's hand is visible; `null` hides every hand. |
 | `getFullState(): FullGameState` | Returns a deep clone of the full state, used for saves. |
 | `getMapGraph(): MapGraph` | Returns the graph for the match's map variant. |
 
-`dispatch` first refuses any command after `GAME_OVER`, then any command whose `playerId` is not the active player.
+`dispatch` first refuses any command after `GAME_OVER`. `PLACE_BID` and `CLOSE_AUCTION_LOT` skip the turn check;
+every other command whose `playerId` is not the active player is refused.
 A failed command returns `{ success: false, error, state }` and leaves the state untouched.
 
 ## Commands
@@ -24,13 +25,18 @@ All commands carry `playerId`. Error messages are Italian, user-facing strings.
 
 | Type | Payload | Phase | Effect |
 | --- | --- | --- | --- |
+| `CLAIM_TERRITORY` | `territoryId` | `SETUP_ALLOCATION` (GRAB) | Claims a free territory with 1 army, passes to the next player. |
+| `PLACE_BID` | `raise: 5 \| 10` | `SETUP_ALLOCATION` (ELECTION) | Raises the high bid on the current lot. Any living player except the leader, within the budget. |
+| `CLOSE_AUCTION_LOT` | none | `SETUP_ALLOCATION` (ELECTION) | Awards the lot, requeues it once if unsold, or gives it to the player with fewest territories. Sent by the host clock only. |
+| `CHOOSE_CAPITAL` | `territoryId` | `SETUP_CAPITAL` | Records a hidden capital on an own territory. All capitals are revealed once every living player chose. |
 | `TRADE_CARDS` | `cardIds: [string, string, string]` | `DEPLOY` | Adds the set value to the pool, +2 on each owned card territory. |
-| `DEPLOY_ARMIES` | `territoryId`, `armies` | `DEPLOY` | Places up to the quota and the pool; moves to `ATTACK` at pool 0. |
+| `DEPLOY_ARMIES` | `territoryId`, `armies` | `SETUP_DEPLOYMENT`, `DEPLOY` | Setup: places any part of the pool, no cap. `DEPLOY`: places up to the quota and the pool; moves to `ATTACK` at pool 0. |
 | `ATTACK` | `fromId`, `toId`, `mode: 'SINGLE' \| 'BLITZ'`, `attackerDice?: 1 \| 2 \| 3` | `ATTACK` | Rolls dice, writes `lastCombat`, may conquer. |
 | `OCCUPY_TERRITORY` | `armiesToMove` | `OCCUPY` | Moves extra armies, back to `ATTACK`. |
 | `END_ATTACK_PHASE` | none | `ATTACK` | Moves to `FORTIFY`. |
 | `FORTIFY` | `fromId`, `toId`, `armies` | `FORTIFY` | Moves armies and locks the source. |
-| `END_TURN` | none | `ATTACK`, `FORTIFY` | Draws a card if earned, activates the next player. |
+| `END_TURN` | none | `ATTACK`, `FORTIFY` | Ends the match on a domination goal; else draws a card if earned and activates the next player. |
+| `CLAIM_MISSION_VICTORY` | none | Any phase after setup, MISSION goal | Wins the match if the mission is fulfilled. |
 
 Requested army counts are floored and clamped to the allowed maximum instead of being refused.
 
@@ -44,23 +50,31 @@ All types below live in `src/engine/models/game.models.ts`.
 | --- | --- |
 | `gameId` | `risik2-<seed>`. |
 | `mapVariant` | `'RISK_II_48'` or `'CLASSIC_42'`. |
+| `settings: GameSettings` | `territoryAllocation`, `initialDeployment`, `cardTradeMode`, `victoryCondition`. |
 | `rngState` | Current Mulberry32 state. |
-| `turnNumber`, `activePlayerIndex`, `phase` | Turn position. |
-| `players: PlayerState[]` | Config plus `isEliminated`, `reinforcementsAvailable`, `conqueredTerritoryThisTurn`, `cards`. |
-| `territories` | `Record<TerritoryId, { id, ownerId, armies }>`. |
+| `turnNumber`, `activePlayerIndex`, `phase` | Turn position. `phase` is a `TurnPhase`: three `SETUP_*` phases, `DEPLOY`, `ATTACK`, `OCCUPY`, `FORTIFY`, `GAME_OVER`. |
+| `players: PlayerState[]` | Config plus `isEliminated`, `eliminatedBy`, `reinforcementsAvailable`, `conqueredTerritoryThisTurn`, `cards`. |
+| `territories` | `Record<TerritoryId, { id, ownerId, armies }>`. `ownerId` is `null` only while GRAB or ELECTION allocate the map. |
 | `deployedThisTurn` | Armies placed per territory this turn, for the quota. |
 | `fortifySourceId` | Locked tactical move source, or `null`. |
 | `deck`, `discardPile`, `cardTradesCount` | Card state. |
+| `combatSequence` | Number of combats resolved, the source of `CombatReport.id`. |
 | `pendingOccupation` | `{ fromId, toId, minArmies, maxArmies }` during `OCCUPY`. |
 | `lastCombat: CombatReport` | Last battle, shown by the combat modal. |
 | `lastReinforcementBreakdown` | How the current pool was computed. |
 | `winnerId` | Set at `GAME_OVER`. |
+| `auction: AuctionState \| null` | ELECTION auction: `currentTerritoryId`, `queue`, `requeued`, `highBid`, `highBidderId`, `budgets`. |
+| `pendingCapitals`, `capitals` | Capitals chosen but hidden, and capitals revealed, by player. |
+| `missions` | Secret `MissionCard` per player: `CONTINENTS`, `TERRITORIES` or `ELIMINATE`. |
+
+`GameSettings`, `DEFAULT_GAME_SETTINGS` (RANDOM, AUTOMATIC, ASCENDING, DOMINATION_100), `MIN_PLAYERS` (2),
+`MAX_PLAYERS` (8) and `ELECTION_BUDGET` (1000) live in the same file.
 
 ### PlayerViewState
 
 `Omit<FullGameState, 'rngState' | 'deck' | 'discardPile'> & { deckCount: number }`.
 Every player's cards except the viewer's become placeholders `{ id: 'hidden_<player>_<n>', territoryId: null, symbol: 'INFANTRY' }`.
-The card count stays visible.
+The card count stays visible. `missions` and `pendingCapitals` keep only the viewer's entry, and a `null` viewer gets none.
 
 ### CombatReport
 
@@ -97,7 +111,29 @@ These functions live in `src/engine/map/map-graph.helper.ts`.
 - `isValidCardSet(cards)` checks a set of three.
 - `findValidCardSetInHand(hand)` returns the first valid set, or `null`.
 - `getCardTradeBonus(mode, tradesCount, cards)` returns the value of the next trade: the global scale for `ASCENDING`, the set value for `FIXED_SET`.
-- `rules/victory.helper.ts`, `rules/missions.helper.ts` and `rules/setup.helper.ts` hold the SPEC 4.1 goals, the mission deck and the GRAB, ELECTION and deployment steps.
+
+`src/engine/rules/starting-armies.helper.ts`:
+
+- `getStartingArmies(playerCount, variant)` returns the SPEC 4.2 pool, or throws outside 2 to 8 players.
+
+`src/engine/rules/setup.helper.ts`:
+
+- `claimTerritory(territory, player)` gives a free territory 1 army from the player's pool.
+- `distributeRemainingArmies(territories, players, rng)` places every remaining pool at random, for AUTOMATIC deployment.
+- `createAuction(lots, playerIds)` opens the ELECTION auction on the first lot, with `ELECTION_BUDGET` each.
+- `pickPlayerWithFewestTerritories(territories, players, rng)` breaks ties with the PRNG.
+
+`src/engine/rules/victory.helper.ts`:
+
+- `getDominationThreshold(condition, variant)` returns 42/48, 34/38 or 25/33, or `null` for MISSION and CAPITAL.
+- `getRequiredEnemyCapitals(playerCount)` and `hasCapitalVictory(state, playerId)` implement the CAPITAL goal.
+- `countOwnedTerritories(state, playerId, minArmies = 1)` and `isMissionAccomplished(state, graph, playerId)` implement the MISSION goal.
+- These functions read a `VictoryInput`, which a `PlayerViewState` satisfies, so the AI can check its own goal.
+
+`src/engine/rules/missions.helper.ts`:
+
+- `createMissionDeck(graph, playerIds)` builds continent, territory and elimination missions.
+- `dealMissions(graph, playerIds, rng)` shuffles the deck and deals one mission per player.
 
 ## PRNG
 
@@ -112,6 +148,8 @@ Implemented in `src/engine/utils/prng.ts`.
 Profiles and heuristics are in `src/engine/ai/ai-bot.ts`.
 
 `computeNextAiCommand(view, graph)` returns one command for the active AI player.
+In a `SETUP_*` phase it delegates to `computeSetupCommand` in `src/engine/ai/ai-setup.ts`.
+Under the MISSION goal it first returns `CLAIM_MISSION_VICTORY` when the mission is fulfilled.
 
 | Profile | Title | Min attack ratio | Min army advantage | Continent focus |
 | --- | --- | --- | --- | --- |
@@ -132,4 +170,15 @@ Heuristics per phase:
 - **OCCUPY:** move all extra armies, or 70 percent if the source still borders an enemy.
 - **FORTIFY:** move all spare armies from an interior territory to an adjacent front-line territory, then end the turn.
 
-A missing `aiGeneralId` falls back to `MARLBOROUGH`. The gateway passes an unfiltered view, so the AI can see every hand.
+Setup heuristics, in `ai-setup.ts`:
+
+- **Setup value** of a territory: continent share times the continent focus, plus 4 per own neighbor, plus `12 - continent size`.
+- **GRAB:** claim the free territory with the best setup value.
+- **Capital:** pick the own territory with the fewest enemy neighbors, then the most armies.
+- **MANUAL deployment:** place the whole pool on the best front-line territory, favoring the own capital.
+- **Auction (`computeAiBid`):** raise by 5 while the bid stays under two limits. Returns `null` to stay out.
+  - The lot's value: 20 plus its setup value with a continent focus of 40.
+  - The budget spread over the territories still needed, plus 10.
+
+A missing `aiGeneralId` falls back to `MARLBOROUGH`. The gateway passes `getPlayerView(aiPlayerId)`, so the AI sees only its own hand and mission.
+`AI_GENERALS` exports the four profiles; the lobby lists them as slot types.

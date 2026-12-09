@@ -15,7 +15,7 @@ Version 1 has one table, `savedGames`, with primary key `id` and indexes `update
 | `title` | `Salvataggio Automatico`, the user title, or `Partita Turno #<n>` when empty. |
 | `updatedAt` | Write time in milliseconds. |
 | `turnNumber`, `mapVariant`, `activePlayerName`, `playersCount` | Summary shown in the lobby. |
-| `fullState` | Deep clone of `FullGameState`, including PRNG state and deck. |
+| `fullState` | Deep clone of `FullGameState`, including PRNG state, deck, settings, auction, capitals and missions. |
 
 ### Operations
 
@@ -28,12 +28,13 @@ Version 1 has one table, `savedGames`, with primary key `id` and indexes `update
 
 ### When saves happen
 
-- After every successful command dispatched on the host or offline.
+- After every successful command dispatched on the host or offline, auction bids and lot closes included.
 - After every AI step, even when the AI command failed and the turn was forced to end.
 - At the start of a new match.
 - Manually from the lobby, with "Salva Attuale".
 
 Loading a save rebuilds the engine with `new RiskEngine(fullState)` and syncs the lobby slots.
+Saves written before 0.2.0 have no settings: the engine loads them with the defaults RANDOM, AUTOMATIC, ASCENDING and DOMINATION_100.
 On a host, guests receive the loaded state at once. Guests never touch IndexedDB.
 
 **Scope out:** save export and import, schema migrations, tournament and hall of fame tables from SPEC 7.3.

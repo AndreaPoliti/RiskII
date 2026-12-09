@@ -12,7 +12,7 @@
 | `pnpm start` | `ng serve` on `http://localhost:4200/`. |
 | `pnpm build` | `ng build`, production by default, into `dist/Risk2/browser`. |
 | `pnpm watch` | Development build in watch mode. |
-| `pnpm test` | `ng test` with Vitest and jsdom. |
+| `pnpm test` | `ng test` with Vitest and jsdom, in watch mode. |
 | `pnpm ng test --watch=false` | Single test run, for CI or scripts. |
 
 ## TypeScript
@@ -42,14 +42,20 @@ Current state, checked with `pnpm ng test --watch=false` on 2026-12-09: 17 files
 | `engine/map/map-graph.helper.spec.ts` | Territory counts and graph symmetry on both variants. |
 | `engine/utils/prng.spec.ts` | PRNG reproducibility per seed, resume from state, dice range, shuffle. |
 | `engine/risk-engine.spec.ts` | Determinism, combat ids, card bonus, forced trade, hidden hands, a scripted game to `GAME_OVER`. |
-| `engine/risk-engine.settings.spec.ts`, `engine/rules/*.spec.ts` | SPEC 4.1 settings: setup modes, auction, capitals, missions, domination thresholds, starting armies, trades. |
+| `engine/risk-engine.settings.spec.ts` | SPEC 4.1 settings through `dispatch`: GRAB, ELECTION auction, manual deployment, capitals, missions, domination goals, old saves. |
+| `engine/rules/*.spec.ts` | Card trade values, mission deck, starting armies, victory checks. |
 | `engine/ai/ai-setup.spec.ts` | AI claims, bids, capital choice and manual deployment. |
-| `services/gateway/local-session.gateway.spec.ts` | Gateway token, P2P secrets and slot rules, spectator and AI views, HotSeat. |
+| `services/gateway/local-session.gateway.spec.ts` | Gateway token, P2P secrets and slot rules, spectator and AI views, HotSeat, auction clock with fake timers. |
 | `services/network/peer-transport.spec.ts` | Connection binding to the first `JOIN_LOBBY` secret, routing, disconnects, room codes. |
 | `services/ui/player-color-sheet.service.spec.ts` | Player color rules and the rejection of unsafe ids and colors. |
 | `app/**` specs | The root component, the board, the lobby, the election auction and the HotSeat dialog. |
 
 UI and gateway specs replace `GameStorageService` with `FakeGameStorage`, because jsdom has no IndexedDB.
+
+## Releases
+
+The version lives in `package.json`. A release is a `chore(release): vX.Y.Z` commit that bumps it,
+an annotated tag `vX.Y.Z` on `master`, and a GitHub release built from that tag.
 
 ## Deployment
 

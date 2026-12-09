@@ -8,16 +8,25 @@ No game server is needed: one browser hosts the match and the others connect to 
 
 - Pure TypeScript rules engine with a seeded Mulberry32 PRNG, isolated from Angular.
 - Two maps: the classic 42-territory board and the 48-territory Risk II board with six extra islands.
-- Classic sequential turns: reinforce, attack (single roll or blitz), occupy, tactical move.
-- Four AI generals with distinct attack thresholds, running inside the host browser.
-- Online rooms with a short code such as `RSK-7KQ2MX`, built on PeerJS.
+- 2 to 8 players, human or AI.
+- Match settings of SPEC 4.1.
+  - Territory allocation `RANDOM`, `GRAB` or `ELECTION`, an open timed auction.
+  - Initial deployment `AUTOMATIC` or `MANUAL`.
+  - Card trades `ASCENDING` or `FIXED_SET`.
+  - Victory by total, 80 % or 60 % domination, secret missions or capitals.
+- Classic sequential turns: reinforce, trade cards, attack (single roll or blitz), occupy, tactical move.
+- Four AI generals with distinct attack thresholds, running inside the host browser, for every phase and setup step.
+- HotSeat handoff screen that hides every hand until the next player takes the device.
+- Online rooms with a short code such as `RSK-7KQ2MX`, built on PeerJS. Each guest sees only its own cards.
 - Autosave after every move, plus named manual saves, stored in IndexedDB through Dexie.
 - Service worker prefetch, so the app keeps working after the first load without a network.
 
 ## Status
 
-Version 0.1.0 implements the Classic mode only. Same-Time mode, I-COM diplomacy, missions,
-capitals and the tournament described in [docs/SPEC.md](docs/SPEC.md) are not built yet.
+Version 0.2.0 implements the Classic mode with the `GameSettings` of SPEC 4.1.
+Two settings are missing: `gameMode` and a custom choice of the extra islands.
+[docs/SPEC.md](docs/SPEC.md) also plans Same-Time mode, I-COM diplomacy, 16 historical generals,
+a tournament and five map views. These are not built yet.
 See [docs/SPEC-GAP-ANALYSIS.md](docs/SPEC-GAP-ANALYSIS.md) for the full comparison and known issues.
 
 ## Quick start
@@ -28,14 +37,16 @@ pnpm start
 ```
 
 Open `http://localhost:4200/`. The lobby opens on top of the map.
-Press "Avvia Nuova Partita" to start a local match against three AI generals.
+Pick the map and the match rules, then press "Avvia Nuova Partita".
+The default lobby is one human against three AI generals.
 
 Other scripts:
 
 ```bash
-pnpm build      # production build into dist/Risk2/browser
-pnpm test       # Vitest through ng test
-pnpm watch      # development build in watch mode
+pnpm build                    # production build into dist/Risk2/browser
+pnpm test                     # Vitest through ng test, in watch mode
+pnpm ng test --watch=false    # single test run
+pnpm watch                    # development build in watch mode
 ```
 
 ## Documentation
@@ -47,12 +58,12 @@ pnpm watch      # development build in watch mode
 | [docs/FEATURES.md](docs/FEATURES.md) | Every implemented feature with its scope. |
 | [docs/GAME-RULES.md](docs/GAME-RULES.md) | Game rules exactly as the engine applies them. |
 | [docs/ENGINE-API.md](docs/ENGINE-API.md) | Engine classes, commands, state model, helpers and AI. |
-| [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Peer-to-peer protocol, rooms and reconnection. |
+| [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Peer-to-peer protocol, rooms, auction clock and reconnection. |
 | [docs/PERSISTENCE-AND-PWA.md](docs/PERSISTENCE-AND-PWA.md) | Saves, IndexedDB schema, service worker and install. |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Toolchain, tests, hooks and deployment. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Toolchain, tests, hooks, releases and deployment. |
 | [docs/SPEC-GAP-ANALYSIS.md](docs/SPEC-GAP-ANALYSIS.md) | Roadmap status, rule differences and known issues. |
 | [docs/adr/](docs/adr/) | Architecture decision records. |
-| [docs/plans/](docs/plans/) | Open development plans. |
+| [docs/plans/](docs/plans/) | Development plans. |
 
 ## Tech stack
 

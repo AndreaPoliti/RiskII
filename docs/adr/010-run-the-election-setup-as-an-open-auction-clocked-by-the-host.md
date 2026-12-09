@@ -1,4 +1,4 @@
-# Pending: Run the ELECTION setup as an open auction clocked by the host
+# 010: Run the ELECTION setup as an open auction clocked by the host
 
 - **Date**: 2026-12-09
 - **Status**: accepted

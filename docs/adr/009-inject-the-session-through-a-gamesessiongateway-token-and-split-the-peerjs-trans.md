@@ -1,4 +1,4 @@
-# Pending: Inject the session through a GameSessionGateway token and split the PeerJS transport
+# 009: Inject the session through a GameSessionGateway token and split the PeerJS transport
 
 - **Date**: 2026-12-09
 - **Status**: accepted

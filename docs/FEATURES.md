@@ -1,6 +1,6 @@
 # Features
 
-Each feature has a scope table and a list of behaviors.
+This page describes version 0.2.0. Each feature has a scope table and a list of behaviors.
 The "Out of scope" row names what the feature does not do today, including items that [SPEC.md](SPEC.md) plans.
 Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are in [ENGINE-API.md](ENGINE-API.md).
 
@@ -9,17 +9,20 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Aspect | Detail |
 | --- | --- |
 | In scope | New Classic match for 2 to 8 players, on the 42 or 48 territory map, with the `GameSettings` of SPEC 4.1: RANDOM, GRAB or ELECTION allocation, AUTOMATIC or MANUAL deployment, ASCENDING or FIXED_SET trades, and five victory goals. |
-| Out of scope | Same-Time mode, per-island selection. |
+| Out of scope | Same-Time mode (`gameMode`), a custom choice of the six extra islands. |
 | Entry points | `RiskEngine.createNewGame`, `LocalSessionGateway.startNewGame`, lobby button "Avvia Nuova Partita". |
-| Files | `src/engine/risk-engine.ts`, `src/engine/rules/setup.helper.ts`, `src/services/gateway/local-session.gateway.ts`, `components/election-auction/`. |
+| Files | `src/engine/risk-engine.ts`, `src/engine/rules/setup.helper.ts`, `src/engine/rules/starting-armies.helper.ts`, `src/services/gateway/local-session.gateway.ts`, `components/election-auction/`. |
 
+- Each player starts with the SPEC 4.2 pool for the player count and map. The armies placed on claimed territories come from it.
 - RANDOM: territories are shuffled with the seeded PRNG and dealt round-robin, one army each.
-- GRAB: players claim one free territory each, in turn order, in phase `SETUP_ALLOCATION`.
+- GRAB: players claim one free territory each, in turn order, in phase `SETUP_ALLOCATION`. The UI claims on click.
 - ELECTION: an open auction, one lot at a time. The host gateway runs the clock and sends `CLOSE_AUCTION_LOT`.
+- A player who ends the allocation with no territory is eliminated before the first turn.
 - CAPITAL victory adds `SETUP_CAPITAL`: each player picks a secret capital, revealed once all have chosen.
 - AUTOMATIC deployment drops remaining armies one by one on random owned territories.
-  MANUAL deployment adds `SETUP_DEPLOYMENT`: each player places the whole remaining pool in turn.
-- The deck is created and shuffled, and player one gets reinforcements for turn 1.
+  MANUAL deployment adds `SETUP_DEPLOYMENT`: each player places the whole remaining pool in turn, with no per-territory cap.
+- MISSION victory deals one secret mission per player at creation.
+- The deck is created and shuffled, and the first living player gets reinforcements for turn 1.
 - The game id is `risik2-<seed>`. The gateway draws the seed from `crypto.getRandomValues`.
 
 ## 2. Map and territory graph
@@ -31,7 +34,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Files | `src/engine/map/`. |
 
 - `buildMapGraph('CLASSIC_42')` drops the six `isRisk2Exclusive` territories and prunes their edges.
-- `validateGraphSymmetry` reports one-way edges. No test calls it yet.
+- `validateGraphSymmetry` reports one-way edges. A test checks that both variants have none.
 - `getLargestConnectedEmpireSize` finds the biggest connected group of owned territories with BFS.
 
 ## 3. Reinforcement phase (`DEPLOY`)
@@ -39,7 +42,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Aspect | Detail |
 | --- | --- |
 | In scope | Army count at turn start, deploy on own territories, per-territory turn cap, breakdown display. |
-| Out of scope | Placing armies on a capital, hidden simultaneous placement. |
+| Out of scope | Hidden simultaneous placement (Same-Time mode). |
 | UI | Click an own territory, pick an amount with the slider, press "Piazza" or "Max". Badges show `deployed/max`. |
 | Files | `rules/reinforcements.helper.ts`, `risk-engine.ts` (`handleDeploy`), `map-board.ts`. |
 
@@ -53,14 +56,15 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | 1 card per map territory plus 2 jokers, sets of three, ascending value scale, +2 bonus on each owned card territory, forced trade after inheriting 6 or more cards. |
-| Out of scope | FIXED_SET value mode, manual card choice in the UI. |
+| In scope | 1 card per map territory plus 2 jokers, sets of three, `ASCENDING` or `FIXED_SET` values, +2 bonus on each owned card territory, forced trade at 5 cards and after inheriting 6 or more. |
+| Out of scope | Manual card choice in the UI. |
 | Files | `rules/cards.helper.ts`, `risk-engine.ts` (`handleTradeCards`). |
 
 - A valid set is three equal symbols, three different symbols, or any set with a joker.
 - Trading is allowed only in `DEPLOY` and adds armies to the reinforcement pool.
 - Traded cards go to the discard pile, which is reshuffled when the deck runs out.
 - The UI offers the first valid set found in hand through the "Gioca Tris" button.
+- The HUD shows the value of the next trade.
 
 ## 5. Attack (`ATTACK`)
 
@@ -75,6 +79,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 - BLITZ repeats rounds until the defender is wiped out or the attacker has 1 army left.
 - Every attack produces a `CombatReport` with rolls, duels, losses and rounds fought.
 - On conquest the territory changes owner and the minimum occupying force moves in.
+- Under the CAPITAL goal, every conquest checks the capital victory.
 
 ## 6. Occupation (`OCCUPY`)
 
@@ -86,6 +91,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 - If more armies than the minimum could move, the phase becomes `OCCUPY`.
 - `OCCUPY_TERRITORY` moves 0 to `maxArmies` extra armies, then the phase returns to `ATTACK`.
+  It returns to `DEPLOY` instead when inherited cards brought the hand to 6 or more.
 - The AI moves 70 percent of the maximum if the source still borders an enemy, otherwise all.
 
 ## 7. Tactical move (`FORTIFY`)
@@ -103,59 +109,77 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Card draw after at least one conquest, next living player, turn counter, new reinforcements. |
+| In scope | Domination check, card draw after at least one conquest, next living player, turn counter, new reinforcements. |
 | Out of scope | Round-based simultaneous turns. |
 | Files | `risk-engine.ts` (`handleEndTurn`, `drawCardForPlayer`). |
 
-- `END_TURN` is refused during `DEPLOY` and `OCCUPY`. It is allowed from `ATTACK` and `FORTIFY`.
+- `END_TURN` is refused during the setup phases, `DEPLOY` and `OCCUPY`. It is allowed from `ATTACK` and `FORTIFY`.
+- Under a domination goal, a player who holds the threshold at `END_TURN` wins before drawing.
 - The turn number increases when play wraps back to player index 0.
 
 ## 9. Elimination and victory
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Eliminate a player who loses the last territory, transfer of their cards, total domination victory. |
-| Out of scope | 60 and 80 percent domination, missions, capitals. |
-| Files | `risk-engine.ts` (`checkPlayerElimination`). |
+| In scope | Elimination on the loss of the last territory, card transfer, and the five SPEC 4.1 goals: 100, 80 and 60 percent domination, secret missions, capitals. |
+| Out of scope | Tournament scoring and the hall of fame. |
+| Files | `risk-engine.ts` (`checkPlayerElimination`, `handleClaimMissionVictory`), `rules/victory.helper.ts`, `rules/missions.helper.ts`. |
 
-- The conqueror receives all cards of the eliminated player.
-- When one player is left, `winnerId` is set and the phase becomes `GAME_OVER`.
-- The bottom panel then offers a button to start a new game.
+- The conqueror receives all cards of the eliminated player, and `eliminatedBy` records who took the last territory.
+- When one player is left, `winnerId` is set and the phase becomes `GAME_OVER`, whatever the goal.
+- MISSION: the mission panel shows the viewer's mission and a "Rivendica vittoria" button that sends `CLAIM_MISSION_VICTORY`.
+- CAPITAL: a mark shows revealed capitals and the viewer's own pending choice.
+- The HUD shows the victory goal. At `GAME_OVER` the bottom panel offers a button to start a new game.
 
 ## 10. AI generals
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Four profiles (CAMPBELL, VAUBAN, MARLBOROUGH, NAPOLEON), one command per step, all Classic phases. |
+| In scope | Four profiles (CAMPBELL, VAUBAN, MARLBOROUGH, NAPOLEON), one command per step, every Classic phase and setup step, auction bids, mission claims. |
 | Out of scope | The 16 historical generals of SPEC, Web Worker execution, diplomacy, memory of grudges. |
-| Files | `src/engine/ai/ai-bot.ts`, `LocalSessionGateway.scheduleAiIfNeeded`. |
+| Files | `src/engine/ai/ai-bot.ts`, `src/engine/ai/ai-setup.ts`, `LocalSessionGateway.scheduleAiIfNeeded`, `LocalSessionGateway.placeAiBid`. |
 
-- The gateway runs one AI command every 350 ms while an AI player is active.
+- The gateway runs one AI command every 350 ms while an AI player is active. The AI reads only its own view.
 - If an AI command fails, the gateway forces `END_TURN` for that AI.
+- During the ELECTION auction the AI generals bid +5 in rotating order, 1.2 s after the last bid.
 - Heuristics per phase are documented in [ENGINE-API.md](ENGINE-API.md#ai).
 
 ## 11. Lobby
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Map variant, game settings, 2 to 8 slots, human or AI type per slot, name and color editing, start, save and load. |
+| In scope | Map variant, match settings, 2 to 8 slots, human or AI type per slot, name and color editing, start, save and load. |
 | Out of scope | Tournament mode, player profiles. |
 | Files | `components/game-lobby/`, `LocalSessionGateway` lobby signals. |
 
-- Default lobby: one human host and three AI generals on the 48 territory map.
-- Slot ids are renumbered `p1..pN` on start and on removal.
-- A guest sees the configuration read-only and can claim a free slot with "Prendi Posto".
+- Default lobby: one human host and three AI generals on the 48 territory map, with the default settings
+  RANDOM, AUTOMATIC, ASCENDING and total domination.
+- New slots take the next of 8 palette colors. A new AI slot is Brigadier Campbell.
+- Slot ids are renumbered `p1..pN` on start and on removal. At least 2 slots remain.
+- A guest sees the configuration and the settings read-only and can claim a free slot with "Prendi Posto".
 - "Torna alla Mappa" closes the lobby and resumes the current match.
 
 ## 12. Online multiplayer (P2P)
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Host a room with a short code, join as guest, slot claim, reconnection after reload, command forwarding, state sync. |
+| In scope | Host a room with a short code, join as guest, slot claim, reconnection after reload, command forwarding, state and auction countdown sync. |
 | Out of scope | TURN servers, room passwords, chat, Same-Time secret orders. |
 | Details | [MULTIPLAYER.md](MULTIPLAYER.md), including known security issues. |
 
-## 13. Saves
+## 13. HotSeat
+
+| Aspect | Detail |
+| --- | --- |
+| In scope | Several humans sharing one screen offline, with a handoff screen between turns. |
+| Out of scope | Nothing planned. |
+| Files | `components/hot-seat-handoff/`, `LocalSessionGateway.hotSeatHandoffPlayer`. |
+
+- With two or more humans offline, a modal dialog covers the board when a human's turn starts.
+- Every hand stays hidden until that player presses the confirm button. Escape does not close the dialog.
+- During the ELECTION auction there is no handoff: every human bids on the same screen and no hand is shown.
+
+## 14. Saves
 
 | Aspect | Detail |
 | --- | --- |
@@ -165,7 +189,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 Guests cannot save or load. Their screen shows the host's state.
 
-## 14. PWA and offline play
+## 15. PWA and offline play
 
 | Aspect | Detail |
 | --- | --- |
@@ -173,16 +197,18 @@ Guests cannot save or load. Their screen shows the host's state.
 | Out of scope | Tauri desktop packaging. |
 | Details | [PERSISTENCE-AND-PWA.md](PERSISTENCE-AND-PWA.md). |
 
-## 15. Map board UI
+## 16. Map board UI
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | SVG board 1200 by 650, routes between centroids, wrap-around Pacific routes, phase HUD, card tray, error banner. |
+| In scope | SVG board 1200 by 650, routes between centroids, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card tray, mission panel, error banner. |
 | Out of scope | The five map views of SPEC section 10, real territory shapes, animated attack arrows. |
-| Files | `components/map-board/`. |
+| Files | `components/map-board/`, `components/election-auction/`, `services/ui/player-color-sheet.service.ts`. |
 
 - A route whose endpoints are more than 650 units apart is drawn as two half lines to the map edges.
 - Valid targets for the selected source glow.
-- The top HUD shows turn, phase, next trade value and each player's territory and card counts.
-- The card tray shows the local viewer's cards, or the active player's cards offline.
+- The top HUD shows turn, phase, next trade value, victory goal and each player's territory and card counts.
+- The card tray shows the local viewer's cards, or the active player's cards offline after the HotSeat handoff.
 - While another player or the AI acts, the panel shows whose turn it is and a "last battle" button.
+- Player colors come from a constructable stylesheet keyed by `data-player` and `data-slot`.
+  Ids and colors that are not a plain id and a hex color are dropped.

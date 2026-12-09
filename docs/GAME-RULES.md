@@ -1,35 +1,53 @@
 # Game rules as implemented
 
-This page describes the rules that `RiskEngine` enforces today. Only the Classic mode exists.
+This page describes the rules that `RiskEngine` enforces in version 0.2.0. Only the Classic mode exists.
 Every rule notes the matching [SPEC.md](SPEC.md) section and whether the code follows it.
 
 ## Turn structure
 
 ```mermaid
 stateDiagram-v2
-  [*] --> DEPLOY
+  [*] --> SETUP_ALLOCATION: GRAB or ELECTION
+  [*] --> SETUP_CAPITAL: RANDOM, CAPITAL goal
+  [*] --> SETUP_DEPLOYMENT: RANDOM, MANUAL
+  [*] --> DEPLOY: RANDOM, AUTOMATIC
+  SETUP_ALLOCATION --> SETUP_CAPITAL: map full, CAPITAL goal
+  SETUP_ALLOCATION --> SETUP_DEPLOYMENT: map full, MANUAL
+  SETUP_ALLOCATION --> DEPLOY: map full
+  SETUP_CAPITAL --> SETUP_DEPLOYMENT: all capitals chosen, MANUAL
+  SETUP_CAPITAL --> DEPLOY: all capitals chosen
+  SETUP_DEPLOYMENT --> DEPLOY: every pool placed
   DEPLOY --> ATTACK: pool reaches 0
   ATTACK --> OCCUPY: conquest with a choice of armies
   OCCUPY --> ATTACK: OCCUPY_TERRITORY
+  OCCUPY --> DEPLOY: hand of 6 or more cards
+  ATTACK --> DEPLOY: conquest leaves 6 or more cards
   ATTACK --> FORTIFY: END_ATTACK_PHASE
   ATTACK --> DEPLOY: END_TURN (next player)
   FORTIFY --> DEPLOY: END_TURN (next player)
-  ATTACK --> GAME_OVER: last opponent eliminated
+  ATTACK --> GAME_OVER: victory goal met
+  FORTIFY --> GAME_OVER: domination at END_TURN
 ```
 
 | Phase | Allowed commands |
 | --- | --- |
-| `DEPLOY` | `TRADE_CARDS`, `DEPLOY_ARMIES`. |
-| `ATTACK` | `ATTACK`, `END_ATTACK_PHASE`, `END_TURN`. |
-| `OCCUPY` | `OCCUPY_TERRITORY`. |
-| `FORTIFY` | `FORTIFY`, `END_TURN`. |
+| `SETUP_ALLOCATION` | `CLAIM_TERRITORY` (GRAB). `PLACE_BID` and `CLOSE_AUCTION_LOT` (ELECTION). |
+| `SETUP_CAPITAL` | `CHOOSE_CAPITAL`. |
+| `SETUP_DEPLOYMENT` | `DEPLOY_ARMIES`. |
+| `DEPLOY` | `TRADE_CARDS`, `DEPLOY_ARMIES`, `CLAIM_MISSION_VICTORY`. |
+| `ATTACK` | `ATTACK`, `END_ATTACK_PHASE`, `END_TURN`, `CLAIM_MISSION_VICTORY`. |
+| `OCCUPY` | `OCCUPY_TERRITORY`, `CLAIM_MISSION_VICTORY`. |
+| `FORTIFY` | `FORTIFY`, `END_TURN`, `CLAIM_MISSION_VICTORY`. |
 | `GAME_OVER` | None. |
 
-Only the active player may send commands. SPEC names the phases `CLASSIC_REINFORCE`, `CLASSIC_ATTACK` and so on (SPEC 8).
+Only the active player may send commands, except `PLACE_BID`, which any living player may send, and
+`CLOSE_AUCTION_LOT`, which the host gateway clock sends. `CLAIM_MISSION_VICTORY` needs the MISSION goal.
+SPEC names the phases `CLASSIC_REINFORCE`, `CLASSIC_ATTACK` and so on (SPEC 8).
 
 ## Setup
 
 Starting armies follow the SPEC 4.2 table for 2 to 8 players on both maps (`getStartingArmies`).
+The pool includes the 1 army each claimed territory receives. Fewer than 2 or more than 8 players are refused.
 
 | Setting | Rule |
 | --- | --- |
@@ -41,8 +59,12 @@ Starting armies follow the SPEC 4.2 table for 2 to 8 players on both maps (`getS
 
 ELECTION details: a lot lasts at most 60 s. After 5 s with no raise a visible 5 s countdown starts, then the lot goes
 to the high bidder, who pays the bid. A lot with no bid is requeued once, then goes to the player with the fewest
-territories (PRNG breaks ties). Unspent points give no bonus. The leader cannot raise their own bid.
+territories (PRNG breaks ties). Unspent points give no bonus. The leader cannot raise their own bid,
+and a bid above the remaining budget is refused.
 A player left without territories after allocation is eliminated before the first turn.
+
+Setup order: allocation, then the capital choice (CAPITAL goal only), then deployment, then the first `DEPLOY` turn.
+With AUTOMATIC deployment and no capital step, RANDOM places every army at creation.
 
 ## Reinforcements
 
@@ -106,10 +128,22 @@ The deck has one card per map territory plus 2 jokers. Symbols cycle infantry, c
 | `DOMINATION_80` | 34 of 42 or 38 of 48 territories at the end of the own turn. |
 | `DOMINATION_60` | 25 of 42 or 33 of 48 territories at the end of the own turn. |
 | `MISSION` | `CLAIM_MISSION_VICTORY` once the secret mission is met. The deck mixes continent pairs, territory counts and eliminations. |
-| `CAPITAL` | Keep the own capital and hold the enemy capitals required: all with 2-3 players, 2 with 4, 3 with 5-6, 4 with 7-8. |
+| `CAPITAL` | Keep the own capital and hold the enemy capitals required: all with 2-3 players, 2 with 4, 3 with 5-6, 4 with 7-8. Checked after every conquest. |
 
 Every goal also ends the match when a single player is left.
-- Only total domination exists. SPEC 4.1 also lists 80 and 60 percent domination, missions and capitals.
+Domination thresholds are checked at `END_TURN`, before the card draw.
+
+### Missions
+
+`createMissionDeck` builds the deck for each match, and `dealMissions` shuffles it with the PRNG and deals one card per player.
+
+| Kind | Cards | Fulfilled when |
+| --- | --- | --- |
+| `CONTINENTS` | North America and Africa; North America and Oceania; Asia and South America; Asia and Africa; Europe and South America plus one more; Europe and Oceania plus one more | The listed continents are owned, plus the extra number of any other whole continents. |
+| `TERRITORIES` | 24 territories; 18 territories with 2 or more armies each. Counts are scaled to the map size and rounded: 27 and 21 on 48 territories | The player owns that many territories with the minimum armies. |
+| `ELIMINATE` | One per player, the holder included | The holder took the target's last territory. If the target is the holder, is missing, or fell to another player, the holder must own the 60 percent threshold instead: 25 of 42 or 33 of 48. |
+
+The view shows only the viewer's mission. The AI claims as soon as its mission is fulfilled.
 
 ## Tactical move
 

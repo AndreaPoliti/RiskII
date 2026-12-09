@@ -28,20 +28,32 @@ Guests send `ClientToHostMessage` values.
 
 | Type | Payload | Host action |
 | --- | --- | --- |
-| `JOIN_LOBBY` | `clientSecretId`, `playerName` | Reconnect to the known slot. Else take a free human slot. Else convert the first AI slot. Else add a slot, up to 6. Then send `LOBBY_SYNC`, plus `STATE_SYNC` during a match. |
+| `JOIN_LOBBY` | `clientSecretId`, `playerName` | Reconnect to the known slot. Else take a free human slot. Else convert the first AI slot. Else add a slot, up to 8. Then send `LOBBY_SYNC`, plus `STATE_SYNC` during a match. |
 | `CLAIM_SLOT` | `clientSecretId`, `slotId`, `playerName` | Free the guest's old slot and take the requested one, unless the host or another guest holds it. Then `LOBBY_SYNC`. |
-| `GAME_COMMAND` | `clientSecretId`, `command` | Rewrite `command.playerId` to the slot of the bound secret, dispatch, reply `COMMAND_ERROR` on failure. |
+| `GAME_COMMAND` | `clientSecretId`, `command` | Refuse `CLOSE_AUCTION_LOT`. Else rewrite `command.playerId` to the slot of the bound secret, dispatch, reply `COMMAND_ERROR` on failure. |
 
 The host answers with `HostToClientMessage` values.
 
 | Type | Payload | Sent when |
 | --- | --- | --- |
-| `LOBBY_SYNC` | `roomCode`, `mapVariant`, `slots` (`PublicLobbySlot[]`, no secrets), `yourPlayerId`, `isGameInProgress` | Any lobby change. |
-| `STATE_SYNC` | `yourPlayerId`, `state`, `isAiThinking`, `isLobbyOpen` | After every dispatch, AI step, load, start, lobby open or close. |
+| `LOBBY_SYNC` | `roomCode`, `mapVariant`, `settings`, `slots` (`PublicLobbySlot[]`, no secrets), `yourPlayerId`, `isGameInProgress` | Any lobby change. |
+| `STATE_SYNC` | `yourPlayerId`, `state`, `isAiThinking`, `isLobbyOpen`, `auctionCountdown` | After every dispatch, AI step, load, start, lobby open or close, and each countdown change. |
 | `COMMAND_ERROR` | `error` | A guest command fails or the guest owns no slot. |
 
 Each guest gets its own `STATE_SYNC` built with `getPlayerView(slotId)`, so it sees only its own cards.
-A guest without a slot gets `getPlayerView(null)`, which hides every hand.
+A guest without a slot gets `getPlayerView(null)`, which hides every hand and every mission.
+
+## ELECTION auction clock
+
+The engine never reads the clock. During an ELECTION allocation the host gateway, or the offline gateway, runs it.
+
+- A 250 ms interval watches the current lot. A new lot restarts the lot clock; a new bid restarts the idle clock.
+- After 5 s without a raise, `auctionCountdown` counts 5 seconds down. A raise cancels it.
+- When the countdown ends, or 60 s after the lot opened, the gateway dispatches `CLOSE_AUCTION_LOT`.
+- After 1.2 s without a raise, the first AI general in rotating order that wants the lot raises by 5.
+- Every countdown change is sent to guests in `STATE_SYNC`, so all screens show the same lot, leader and seconds.
+- Guests bid with `PLACE_BID` through `GAME_COMMAND`. A `CLOSE_AUCTION_LOT` from a guest is refused.
+- The clock stops while the lobby is open. A match saved mid-auction resumes the lot with a fresh clock.
 
 ## Reconnection
 
@@ -51,9 +63,9 @@ When the host loads a save, slots keep their secrets by position, so guests rejo
 
 ## Guest restrictions
 
-- `startNewGame`, `loadSavedGame`, `saveManualGame` and autosave do nothing in GUEST mode.
+- `startNewGame`, `loadSavedGame`, `saveManualGame`, autosave and the auction clock do nothing in GUEST mode.
 - The guest's `dispatch` only forwards the command and returns `success: true` at once.
-- The lobby controls are disabled for guests.
+- The lobby controls and the settings are disabled for guests, and the saves list is hidden.
 
 ## Known security issues
 

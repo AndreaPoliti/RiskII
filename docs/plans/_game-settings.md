@@ -1,6 +1,6 @@
 # GameSettings: setup modes, card modes, victory conditions, 8 players
 
-Status: `in-progress`
+Status: `done`
 
 Source: [SPEC 4.1 and 4.2](../SPEC.md), task WS6-T2 of [_fix-known-issues.md](_fix-known-issues.md).
 Each engine change starts with a failing Vitest test. The engine stays pure and deterministic.
