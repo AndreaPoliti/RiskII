@@ -4,6 +4,7 @@ import { MapVariant } from '@engine/map/map.models';
 import {
   ActionResult,
   GameCommand,
+  GameSettings,
   PlayerConfig,
   PlayerState,
   PlayerViewState,
@@ -35,6 +36,8 @@ export interface GameSessionGateway {
   readonly localPlayerId: Signal<string | null>;
   readonly lobbySlots: WritableSignal<LobbySlotInfo[]>;
   readonly lobbyMapVariant: WritableSignal<MapVariant>;
+  readonly lobbySettings: WritableSignal<GameSettings>;
+  readonly auctionCountdown: Signal<number | null>;
   readonly savedGames: Signal<SavedGameRecord[]>;
 
   dispatch(command: GameCommand): ActionResult;

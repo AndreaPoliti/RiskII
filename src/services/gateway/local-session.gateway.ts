@@ -1,10 +1,14 @@
 // src/services/gateway/local-session.gateway.ts
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { computeNextAiCommand } from '@engine/ai/ai-bot';
+import { computeAiBid } from '@engine/ai/ai-setup';
 import { MapVariant } from '@engine/map/map.models';
 import {
   ActionResult,
+  DEFAULT_GAME_SETTINGS,
   FullGameState,
+  GameSettings,
+  MAX_PLAYERS,
   GameCommand,
   PlayerConfig,
   PlayerViewState,
@@ -26,6 +30,13 @@ import { GameStorageService, SavedGameRecord } from '@services/storage/game-stor
 import type { GameSessionGateway } from './game-session.gateway';
 
 const SECRET_STORAGE_KEY = 'risik2_client_secret_id';
+/** ELECTION clock (SPEC 4.1 as amended in docs/plans/_game-settings.md). */
+const AUCTION_TICK_MS = 250;
+const AUCTION_IDLE_MS = 5_000;
+const AUCTION_COUNTDOWN_MS = 5_000;
+const AUCTION_LOT_MAX_MS = 60_000;
+/** AI generals wait this long after the last bid, so humans can follow the auction. */
+const AUCTION_AI_DELAY_MS = 1_200;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Creates a seed for a new match; the engine itself never reads a random source. */
@@ -110,6 +121,16 @@ export class LocalSessionGateway implements GameSessionGateway {
   readonly localPlayerId = signal<string | null>('p1');
   readonly lobbySlots = signal<LobbySlotInfo[]>(structuredClone(DEFAULT_PLAYERS));
   readonly lobbyMapVariant = signal<MapVariant>('RISK_II_48');
+  readonly lobbySettings = signal<GameSettings>({ ...DEFAULT_GAME_SETTINGS });
+
+  /** Seconds left before the current ELECTION lot closes, once nobody bids for 5 seconds. */
+  readonly auctionCountdown = signal<number | null>(null);
+  private auctionTimer: ReturnType<typeof setInterval> | null = null;
+  private auctionLotKey = '';
+  private auctionBidKey = '';
+  private lotStartedAt = 0;
+  private lastBidAt = 0;
+  private aiBidRotation = 0;
 
   /** HotSeat: the human who confirmed sitting at the device for the current turn. */
   private readonly hotSeatConfirmedId = signal<string | null>(null);
@@ -153,7 +174,8 @@ export class LocalSessionGateway implements GameSessionGateway {
   readonly hotSeatHandoffPlayer = computed(() => {
     if (this.networkMode() !== 'OFFLINE' || this.isLobbyOpen()) return null;
     const s = this.state();
-    if (s.phase === 'GAME_OVER') return null;
+    // The open auction is public and played by everyone at once: no handoff.
+    if (s.phase === 'GAME_OVER' || s.auction) return null;
     const active = s.players[s.activePlayerIndex];
     if (!active || active.isAi || s.players.filter((p) => !p.isAi).length < 2) return null;
     return active.id === this.hotSeatConfirmedId() ? null : active;
@@ -186,12 +208,14 @@ export class LocalSessionGateway implements GameSessionGateway {
     const full = this.engine.getFullState();
     const humans = full.players.filter((p) => !p.isAi);
     if (humans.length === 1) return humans[0].id;
+    if (full.auction) return null;
     const active = full.players[full.activePlayerIndex];
     return !active.isAi && active.id === this.hotSeatConfirmedId() ? active.id : null;
   }
 
   private refreshLocalView(): void {
     this.state.set(this.engine.getPlayerView(this.localViewerId()));
+    this.syncAuctionClock();
   }
 
   // ================= GESTIONE MULTIPLAYER P2P (HOST & GUEST) =================
@@ -329,7 +353,7 @@ export class LocalSessionGateway implements GameSessionGateway {
       target.name = name;
       target.assignedClientSecretId = secretId;
       target.isOnlineConnected = true;
-    } else if (slots.length < 6) {
+    } else if (slots.length < MAX_PLAYERS) {
       const newIdx = slots.length + 1;
       slots.push({
         id: `p${newIdx}`,
@@ -379,6 +403,14 @@ export class LocalSessionGateway implements GameSessionGateway {
       return;
     }
 
+    if (command.type === 'CLOSE_AUCTION_LOT') {
+      this.transport.sendToGuest(secretId, {
+        type: 'COMMAND_ERROR',
+        error: 'Solo l’Host chiude i lotti dell’asta.',
+      });
+      return;
+    }
+
     // Forza il playerId reale associato al canale WebRTC del Guest (Anti-Spoofing)
     const verifiedCommand: GameCommand = {
       ...command,
@@ -402,6 +434,7 @@ export class LocalSessionGateway implements GameSessionGateway {
         type: 'LOBBY_SYNC',
         roomCode: code,
         mapVariant: this.lobbyMapVariant(),
+        settings: this.lobbySettings(),
         slots: toPublicSlots(slots),
         yourPlayerId: assignedSlot?.id ?? null,
         isGameInProgress: !this.isLobbyOpen(),
@@ -422,6 +455,7 @@ export class LocalSessionGateway implements GameSessionGateway {
         state: this.engine.getPlayerView(viewerId),
         isAiThinking: this.isAiThinking(),
         isLobbyOpen: this.isLobbyOpen(),
+        auctionCountdown: this.auctionCountdown(),
       });
     }
   }
@@ -429,6 +463,7 @@ export class LocalSessionGateway implements GameSessionGateway {
   private handleHostMessageOnGuest(msg: HostToClientMessage): void {
     if (msg.type === 'LOBBY_SYNC') {
       this.lobbyMapVariant.set(msg.mapVariant);
+      this.lobbySettings.set(msg.settings);
       this.lobbySlots.set(msg.slots);
       this.localPlayerId.set(msg.yourPlayerId);
     } else if (msg.type === 'STATE_SYNC') {
@@ -436,6 +471,7 @@ export class LocalSessionGateway implements GameSessionGateway {
       this.state.set(msg.state);
       this.isAiThinking.set(msg.isAiThinking);
       this.isLobbyOpen.set(msg.isLobbyOpen);
+      this.auctionCountdown.set(msg.auctionCountdown);
       this.lastError.set(null);
     } else if (msg.type === 'COMMAND_ERROR') {
       this.lastError.set(msg.error);
@@ -460,6 +496,7 @@ export class LocalSessionGateway implements GameSessionGateway {
       mapVariant,
       players: players.map(toPlayerConfig),
       seed: createGameSeed(),
+      settings: this.lobbySettings(),
     });
     this.hotSeatConfirmedId.set(null);
     this.refreshLocalView();
@@ -545,6 +582,7 @@ export class LocalSessionGateway implements GameSessionGateway {
     this.isAiThinking.set(false);
     void this.refreshSavesList();
     this.isLobbyOpen.set(true);
+    this.syncAuctionClock();
     this.broadcastGameStateFromHost();
   }
 
@@ -561,13 +599,15 @@ export class LocalSessionGateway implements GameSessionGateway {
 
   private scheduleAiIfNeeded(): void {
     this.clearAiTimer();
+    this.syncAuctionClock();
     if (this.networkMode() === 'GUEST' || this.isLobbyOpen()) {
       this.isAiThinking.set(false);
       return;
     }
 
     const current = this.state();
-    if (current.phase === 'GAME_OVER') {
+    // During the open auction the AI bids through the auction clock instead.
+    if (current.phase === 'GAME_OVER' || current.auction) {
       this.isAiThinking.set(false);
       this.broadcastGameStateFromHost();
       return;
@@ -606,6 +646,96 @@ export class LocalSessionGateway implements GameSessionGateway {
       clearTimeout(this.aiTimer);
       this.aiTimer = null;
     }
+  }
+
+  // ================= ASTA ELECTION (HOST E OFFLINE) =================
+
+  /** Starts or stops the auction clock to match the current state. */
+  private syncAuctionClock(): void {
+    const running =
+      this.networkMode() !== 'GUEST' && !this.isLobbyOpen() && this.state()?.auction != null;
+
+    if (!running) {
+      if (this.auctionTimer !== null) {
+        clearInterval(this.auctionTimer);
+        this.auctionTimer = null;
+      }
+      this.auctionLotKey = '';
+      this.setAuctionCountdown(null);
+      return;
+    }
+
+    this.observeAuction(Date.now());
+    this.auctionTimer ??= setInterval(() => this.tickAuction(), AUCTION_TICK_MS);
+  }
+
+  /** Restarts the lot clock on a new lot and the idle clock on a new bid. */
+  private observeAuction(now: number): void {
+    const auction = this.state().auction;
+    if (!auction) return;
+
+    const lotKey = `${auction.currentTerritoryId}:${auction.queue.length}`;
+    if (lotKey !== this.auctionLotKey) {
+      this.auctionLotKey = lotKey;
+      this.lotStartedAt = now;
+      this.lastBidAt = now;
+    }
+
+    const bidKey = `${lotKey}:${auction.highBid}:${auction.highBidderId}`;
+    if (bidKey !== this.auctionBidKey) {
+      this.auctionBidKey = bidKey;
+      this.lastBidAt = now;
+    }
+  }
+
+  private tickAuction(): void {
+    const now = Date.now();
+    this.observeAuction(now);
+
+    const idle = now - this.lastBidAt;
+    if (
+      now - this.lotStartedAt >= AUCTION_LOT_MAX_MS ||
+      idle >= AUCTION_IDLE_MS + AUCTION_COUNTDOWN_MS
+    ) {
+      this.setAuctionCountdown(null);
+      this.dispatch({ type: 'CLOSE_AUCTION_LOT', playerId: this.state().players[0].id });
+      return;
+    }
+
+    this.setAuctionCountdown(
+      idle >= AUCTION_IDLE_MS
+        ? Math.ceil((AUCTION_IDLE_MS + AUCTION_COUNTDOWN_MS - idle) / 1000)
+        : null,
+    );
+    if (idle >= AUCTION_AI_DELAY_MS) {
+      this.placeAiBid();
+    }
+  }
+
+  /** The first AI general, in rotating order, that wants to raise bids once. */
+  private placeAiBid(): void {
+    const generals = this.state().players.filter((p) => p.isAi && !p.isEliminated);
+
+    for (let i = 0; i < generals.length; i++) {
+      const general = generals[(this.aiBidRotation + i) % generals.length];
+      const bid = computeAiBid(
+        this.engine.getPlayerView(general.id),
+        this.engine.getMapGraph(),
+        general.id,
+      );
+
+      if (bid) {
+        this.aiBidRotation = (this.aiBidRotation + i + 1) % generals.length;
+        this.dispatch(bid);
+        return;
+      }
+    }
+  }
+
+  private setAuctionCountdown(value: number | null): void {
+    if (this.auctionCountdown() === value) return;
+    this.auctionCountdown.set(value);
+    this.broadcastGameStateFromHost();
   }
 
   private getOrCreateClientSecret(): string {

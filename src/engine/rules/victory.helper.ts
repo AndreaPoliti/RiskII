@@ -2,6 +2,9 @@
 import { MapGraph, MapVariant } from '@engine/map/map.models';
 import { FullGameState, VictoryCondition } from '@engine/models/game.models';
 
+/** The state a victory check reads; a PlayerViewState fits, so the AI can check its own goal. */
+export type VictoryInput = Pick<FullGameState, 'territories' | 'players' | 'missions' | 'capitals'>;
+
 /** SPEC 4.1 table: territories to hold for each domination goal, on 42 and 48 territories. */
 const DOMINATION_THRESHOLDS: Partial<
   Record<VictoryCondition, [classic42: number, risk48: number]>
@@ -41,7 +44,7 @@ export function getRequiredEnemyCapitals(playerCount: number): number {
 }
 
 export function countOwnedTerritories(
-  state: FullGameState,
+  state: VictoryInput,
   playerId: string,
   minArmies = 1,
 ): number {
@@ -51,7 +54,7 @@ export function countOwnedTerritories(
 }
 
 /** CAPITAL goal: the player holds the own capital and enough enemy capitals. */
-export function hasCapitalVictory(state: FullGameState, playerId: string): boolean {
+export function hasCapitalVictory(state: VictoryInput, playerId: string): boolean {
   const own = state.capitals[playerId];
 
   if (!own || state.territories[own]?.ownerId !== playerId) {
@@ -67,7 +70,7 @@ export function hasCapitalVictory(state: FullGameState, playerId: string): boole
 }
 
 function ownsContinent(
-  state: FullGameState,
+  state: VictoryInput,
   graph: MapGraph,
   playerId: string,
   continentId: string,
@@ -79,7 +82,7 @@ function ownsContinent(
 
 /** MISSION goal: whether the player's secret mission is fulfilled right now. */
 export function isMissionAccomplished(
-  state: FullGameState,
+  state: VictoryInput,
   graph: MapGraph,
   playerId: string,
 ): boolean {

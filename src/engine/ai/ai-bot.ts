@@ -3,6 +3,8 @@ import { MapGraph, TerritoryId } from '@engine/map/map.models';
 import { AiGeneralId, GameCommand, PlayerViewState } from '@engine/models/game.models';
 import { findValidCardSetInHand } from '@engine/rules/cards.helper';
 import { getTerritoryDeployQuota } from '@engine/rules/reinforcements.helper';
+import { isMissionAccomplished } from '@engine/rules/victory.helper';
+import { computeSetupCommand } from './ai-setup';
 
 export interface AiPersonalityProfile {
   id: AiGeneralId;
@@ -46,6 +48,17 @@ export const AI_GENERALS: Record<AiGeneralId, AiPersonalityProfile> = {
 export function computeNextAiCommand(state: PlayerViewState, graph: MapGraph): GameCommand {
   const aiPlayer = state.players[state.activePlayerIndex];
   const profile = AI_GENERALS[aiPlayer.aiGeneralId ?? 'MARLBOROUGH'];
+
+  if (state.phase.startsWith('SETUP_')) {
+    return computeSetupCommand(state, graph, aiPlayer.id, profile.continentFocusBonus);
+  }
+
+  if (
+    state.settings.victoryCondition === 'MISSION' &&
+    isMissionAccomplished(state, graph, aiPlayer.id)
+  ) {
+    return { type: 'CLAIM_MISSION_VICTORY', playerId: aiPlayer.id };
+  }
 
   const myTerritories = graph.territoryList.filter(
     (t) => state.territories[t.id].ownerId === aiPlayer.id,

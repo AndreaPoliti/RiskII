@@ -45,7 +45,7 @@ Out of scope: `gameMode: 'SAME_TIME'` (Epic 3, WS6-T4) and a custom selection of
 
 - [x] WS4-T1 `SETUP_ALLOCATION` phase with `CLAIM_TERRITORY` for GRAB.
 - [x] WS4-T2 ELECTION auction state, `PLACE_BID` and `CLOSE_AUCTION_LOT`, requeue of unsold lots.
-- [ ] WS4-T3 Host auction clock in the gateway, broadcast to guests; guests cannot close lots.
+- [x] WS4-T3 Host auction clock in the gateway, broadcast to guests; guests cannot close lots.
 
 ## WS5 Manual deployment and capitals
 
@@ -59,7 +59,7 @@ Out of scope: `gameMode: 'SAME_TIME'` (Epic 3, WS6-T4) and a custom selection of
 
 ## WS7 AI, UI and docs
 
-- [ ] WS7-T1 AI moves for every setup phase, bids, capital choice and mission claims.
+- [x] WS7-T1 AI moves for every setup phase, bids, capital choice and mission claims.
 - [ ] WS7-T2 UI for setup phases, auction, capital, mission and the settings summary.
 - [ ] WS7-T3 SPEC 4.1 and 8 updated for the open auction; docs and ADR.
 
