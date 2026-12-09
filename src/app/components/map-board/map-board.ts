@@ -5,8 +5,18 @@ import { FormsModule } from '@angular/forms';
 import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.helper';
 import { MapVariant, TerritoryId, TerritoryNode } from '@engine/map/map.models';
 import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
+import { MissionCard, VictoryCondition } from '@engine/models/game.models';
 import { getTerritoryDeployQuota } from '@engine/rules/reinforcements.helper';
-import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
+import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
+
+const VICTORY_LABELS: Record<VictoryCondition, string> = {
+  DOMINATION_100: 'Dominio totale',
+  DOMINATION_80: 'Dominio 80%',
+  DOMINATION_60: 'Dominio 60%',
+  MISSION: 'Missione segreta',
+  CAPITAL: 'Capitali',
+};
 
 interface EdgeLine {
   key: string;
@@ -19,13 +29,13 @@ interface EdgeLine {
 }
 
 @Component({
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ElectionAuctionComponent],
   selector: 'app-map-board',
-  styleUrl: './map-board.scss',
+  styleUrls: ['./map-board.scss', './map-board-combat.scss'],
   templateUrl: './map-board.html',
 })
 export class MapBoardComponent {
-  readonly gateway = inject(LocalSessionGateway);
+  readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly Math = Math;
 
   readonly gameState = this.gateway.state;
@@ -44,13 +54,38 @@ export class MapBoardComponent {
 
   readonly graph = computed(() => buildMapGraph(this.gameState().mapVariant));
 
+  // ================= SETUP E OBIETTIVI (SPEC 4.1) =================
+
+  readonly setupDeployAmount = signal<number>(1);
+
+  /** The viewer's secret mission: the view carries no other. */
+  readonly myMission = computed<MissionCard | null>(
+    () => Object.values(this.gameState().missions ?? {})[0] ?? null,
+  );
+
+  readonly canClaimMission = computed(
+    () =>
+      this.gateway.canActNow() &&
+      this.gameState().settings.victoryCondition === 'MISSION' &&
+      ['DEPLOY', 'ATTACK', 'FORTIFY'].includes(this.gameState().phase),
+  );
+
+  readonly victoryLabel = computed(
+    () => VICTORY_LABELS[this.gameState().settings.victoryCondition],
+  );
+
   readonly isCombatModalVisible = computed(() => {
     const cmb = this.gameState().lastCombat;
     if (!cmb) return false;
     return this.dismissedCombatId() !== cmb.id;
   });
 
-  readonly nextTradeBonus = computed(() => getCardTradeBonus(this.gameState().cardTradesCount));
+  /** Armies of the next trade; FIXED_SET values the set the active player holds. */
+  readonly nextTradeBonus = computed(() => {
+    const s = this.gameState();
+    const set = findValidCardSetInHand(this.activePlayer().cards);
+    return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
+  });
 
   readonly availableCardSet = computed(() => {
     const p = this.activePlayer();
@@ -85,18 +120,15 @@ export class MapBoardComponent {
 
   constructor() {
     // Sincronizza automaticamente l'origine della fortificazione se è già stata vincolata nel turno
-    effect(
-      () => {
-        const s = this.gameState();
-        if (s.phase === 'FORTIFY' && s.fortifySourceId) {
-          this.sourceId.set(s.fortifySourceId);
-        }
-        if (s.phase === 'OCCUPY' && s.pendingOccupation) {
-          this.occupyAmount.set(s.pendingOccupation.maxArmies);
-        }
-      },
-      { allowSignalWrites: true },
-    );
+    effect(() => {
+      const s = this.gameState();
+      if (s.phase === 'FORTIFY' && s.fortifySourceId) {
+        this.sourceId.set(s.fortifySourceId);
+      }
+      if (s.phase === 'OCCUPY' && s.pendingOccupation) {
+        this.occupyAmount.set(s.pendingOccupation.maxArmies);
+      }
+    });
   }
 
   readonly edges = computed<EdgeLine[]>(() => {
@@ -161,6 +193,11 @@ export class MapBoardComponent {
     const player = this.activePlayer();
     const clickedState = state.territories[clickedId];
 
+    if (state.phase.startsWith('SETUP_')) {
+      this.onSetupTerritoryClick(clickedId, clickedState.ownerId);
+      return;
+    }
+
     // 1. DEPLOY: Seleziona il territorio e imposta lo slider al massimo consentito (o 1)
     if (state.phase === 'DEPLOY') {
       if (clickedState.ownerId === player.id) {
@@ -223,6 +260,88 @@ export class MapBoardComponent {
         this.sourceId.set(clickedId);
         this.targetId.set(null);
         this.fortifyAmount.set(1);
+      }
+    }
+  }
+
+  /** GRAB claims a free territory, CAPITAL picks an own one, MANUAL selects where to deploy. */
+  private onSetupTerritoryClick(territoryId: TerritoryId, ownerId: string | null): void {
+    const state = this.gameState();
+    const playerId = this.activePlayer().id;
+
+    if (state.phase === 'SETUP_ALLOCATION' && !state.auction && ownerId === null) {
+      this.gateway.dispatch({ type: 'CLAIM_TERRITORY', playerId, territoryId });
+    } else if (state.phase === 'SETUP_CAPITAL' && ownerId === playerId) {
+      this.gateway.dispatch({ type: 'CHOOSE_CAPITAL', playerId, territoryId });
+    } else if (state.phase === 'SETUP_DEPLOYMENT' && ownerId === playerId) {
+      this.sourceId.set(territoryId);
+      this.setupDeployAmount.set(this.activePlayer().reinforcementsAvailable);
+    }
+  }
+
+  setSetupDeployAmount(val: number): void {
+    const max = this.activePlayer().reinforcementsAvailable;
+    this.setupDeployAmount.set(Math.max(1, Math.min(Math.floor(Number(val) || 1), max)));
+  }
+
+  confirmSetupDeploy(): void {
+    const territoryId = this.sourceId();
+
+    if (!territoryId) {
+      return;
+    }
+
+    const res = this.gateway.dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: this.activePlayer().id,
+      territoryId,
+      armies: this.setupDeployAmount(),
+    });
+
+    if (res.state.phase === 'SETUP_DEPLOYMENT' && this.activePlayer().reinforcementsAvailable > 0) {
+      this.setupDeployAmount.set(this.activePlayer().reinforcementsAvailable);
+    } else {
+      this.clearSelection();
+    }
+  }
+
+  /** Owner of the capital on this territory: revealed capitals, or the viewer's pending one. */
+  capitalOwner(territoryId: TerritoryId): string | null {
+    const s = this.gameState();
+    const all = { ...(s.capitals ?? {}), ...(s.pendingCapitals ?? {}) };
+
+    return Object.keys(all).find((playerId) => all[playerId] === territoryId) ?? null;
+  }
+
+  claimMission(): void {
+    this.gateway.dispatch({ type: 'CLAIM_MISSION_VICTORY', playerId: this.activePlayer().id });
+  }
+
+  missionText(mission: MissionCard): string {
+    switch (mission.kind) {
+      case 'CONTINENTS': {
+        const continents = this.graph().continents;
+        const names = mission.continentIds.map((id) => continents[id].name).join(' e ');
+        const extra = mission.extraContinents > 0 ? ' più un altro continente a scelta' : '';
+
+        return `Conquista ${names}${extra}.`;
+      }
+
+      case 'TERRITORIES': {
+        const armies =
+          mission.minArmies > 1 ? ` con almeno ${mission.minArmies} armate ciascuno` : '';
+
+        return `Controlla ${mission.count} territori${armies}.`;
+      }
+
+      case 'ELIMINATE': {
+        const holderId = Object.keys(this.gameState().missions ?? {})[0];
+        const target = this.gameState().players.find((p) => p.id === mission.targetPlayerId);
+        const fallback = `controlla ${mission.fallbackCount} territori`;
+
+        return target && target.id !== holderId
+          ? `Elimina ${target.name}; se lo elimina un altro, ${fallback}.`
+          : `Obiettivo: ${fallback}.`;
       }
     }
   }
@@ -422,8 +541,12 @@ export class MapBoardComponent {
     return this.getPlayerColorById(ownerId);
   }
 
-  getPlayerColorById(playerId?: string): string {
+  getPlayerColorById(playerId?: string | null): string {
     return this.gameState().players.find((p) => p.id === playerId)?.color ?? '#475569';
+  }
+
+  getPlayerName(playerId: string): string {
+    return this.gameState().players.find((p) => p.id === playerId)?.name ?? playerId;
   }
 
   getOwnedCount(playerId: string): number {
@@ -442,6 +565,9 @@ export class MapBoardComponent {
 
   getPhaseLabel(phase: string): string {
     const labels: Record<string, string> = {
+      SETUP_ALLOCATION: 'PREPARAZIONE: TERRITORI',
+      SETUP_CAPITAL: 'PREPARAZIONE: CAPITALI',
+      SETUP_DEPLOYMENT: 'PREPARAZIONE: SCHIERAMENTO',
       DEPLOY: '1. RINFORZI',
       ATTACK: '2. ATTACCO',
       OCCUPY: 'CONQUISTA',

@@ -8,13 +8,17 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | New Classic match for 2 to 6 players, on the 42 or 48 territory map, with random territory allocation. |
-| Out of scope | GRAB and ELECTION allocation, manual initial deployment, 7 or 8 players, settings beyond the map variant. |
+| In scope | New Classic match for 2 to 8 players, on the 42 or 48 territory map, with the `GameSettings` of SPEC 4.1: RANDOM, GRAB or ELECTION allocation, AUTOMATIC or MANUAL deployment, ASCENDING or FIXED_SET trades, and five victory goals. |
+| Out of scope | Same-Time mode, per-island selection. |
 | Entry points | `RiskEngine.createNewGame`, `LocalSessionGateway.startNewGame`, lobby button "Avvia Nuova Partita". |
-| Files | `src/engine/risk-engine.ts`, `src/services/gateway/local-session.gateway.ts`. |
+| Files | `src/engine/risk-engine.ts`, `src/engine/rules/setup.helper.ts`, `src/services/gateway/local-session.gateway.ts`, `components/election-auction/`. |
 
-- Territories are shuffled with the seeded PRNG and dealt round-robin, one army each.
-- Remaining starting armies are dropped one by one on random owned territories.
+- RANDOM: territories are shuffled with the seeded PRNG and dealt round-robin, one army each.
+- GRAB: players claim one free territory each, in turn order, in phase `SETUP_ALLOCATION`.
+- ELECTION: an open auction, one lot at a time. The host gateway runs the clock and sends `CLOSE_AUCTION_LOT`.
+- CAPITAL victory adds `SETUP_CAPITAL`: each player picks a secret capital, revealed once all have chosen.
+- AUTOMATIC deployment drops remaining armies one by one on random owned territories.
+  MANUAL deployment adds `SETUP_DEPLOYMENT`: each player places the whole remaining pool in turn.
 - The deck is created and shuffled, and player one gets reinforcements for turn 1.
 - The game id is `risik2-<seed>`. The gateway draws the seed from `crypto.getRandomValues`.
 
@@ -134,8 +138,8 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Map variant, 2 to 6 slots, human or AI type per slot, name and color editing, start, save and load. |
-| Out of scope | Game rule settings, tournament mode, player profiles. |
+| In scope | Map variant, game settings, 2 to 8 slots, human or AI type per slot, name and color editing, start, save and load. |
+| Out of scope | Tournament mode, player profiles. |
 | Files | `components/game-lobby/`, `LocalSessionGateway` lobby signals. |
 
 - Default lobby: one human host and three AI generals on the 48 territory map.

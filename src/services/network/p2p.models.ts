@@ -1,6 +1,11 @@
 // src/services/network/p2p.models.ts
 import { MapVariant } from '@engine/map/map.models';
-import { AiGeneralId, GameCommand, PlayerViewState } from '@engine/models/game.models';
+import {
+  AiGeneralId,
+  GameCommand,
+  GameSettings,
+  PlayerViewState,
+} from '@engine/models/game.models';
 
 export type NetworkMode = 'OFFLINE' | 'HOST' | 'GUEST';
 
@@ -43,6 +48,7 @@ export type HostToClientMessage =
       type: 'LOBBY_SYNC';
       roomCode: string;
       mapVariant: MapVariant;
+      settings: GameSettings;
       slots: PublicLobbySlot[];
       yourPlayerId: string | null;
       isGameInProgress: boolean;
@@ -53,6 +59,8 @@ export type HostToClientMessage =
       state: PlayerViewState;
       isAiThinking: boolean;
       isLobbyOpen: boolean;
+      /** Seconds left on the ELECTION lot countdown, or null. */
+      auctionCountdown: number | null;
     }
   | {
       type: 'COMMAND_ERROR';

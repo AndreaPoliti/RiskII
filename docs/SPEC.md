@@ -151,8 +151,8 @@ L'Host può configurare fino a **8 giocatori** (umani o Generali IA) e personali
 3. **Assegnazione Iniziale Territori (`territoryAllocation`):**
    - `'RANDOM'`: I territori vengono distribuiti equamente a caso dal motore.
    - `'GRAB'`: I giocatori scelgono a turno un territorio libero finché la mappa non è completa.
-   - `'ELECTION'` _(Esclusiva Risk II)_: Ogni giocatore riceve un budget di punti offerta (es. $1000$ punti). Per ogni territorio messo all'asta, tutti i giocatori puntano in segreto un'offerta $\ge 0$. Chi offre di più ottiene il territorio. Al termine dell'asta, i punti risparmiati vengono convertiti in armate bonus iniziali.
-4. **Schieramento Iniziale Armate (`initialDeployment`):** `'AUTOMATIC'` (distribuite dal motore) | `'MANUAL'` (piazzate dai giocatori sui propri territori).
+   - `'ELECTION'` _(Esclusiva Risk II)_: Ogni giocatore riceve un budget di $1000$ punti offerta. I territori vengono battuti all'asta **pubblicamente**, uno alla volta e in ordine casuale (PRNG), partendo da un'offerta di $0$: tutti vedono in ogni momento chi sta vincendo e a quanti punti. Ogni giocatore può rilanciare di $+5$ o $+10$ punti sull'offerta corrente (entro il proprio budget residuo; chi è già in testa non rilancia su sé stesso). Ogni lotto dura al massimo $1$ minuto: se nessuno rilancia per $5$ secondi, parte un conto alla rovescia visibile di $5$ secondi al termine del quale il lotto viene aggiudicato al miglior offerente, che paga la propria offerta. Un lotto senza offerte viene rimesso in coda una sola volta; se resta invenduto, va al giocatore con meno territori (pareggi risolti dal PRNG). I punti non spesi **non** danno armate bonus. L'orologio dell'asta è gestito dall'Host, che invia il comando `CLOSE_AUCTION_LOT`.
+4. **Schieramento Iniziale Armate (`initialDeployment`):** `'AUTOMATIC'` (distribuite dal motore) | `'MANUAL'` (a turno, ogni giocatore piazza sui propri territori tutta la dotazione residua, senza limite per territorio).
 5. **Valore Scambio Carte (`cardTradeMode`):**
    - `'ASCENDING'` (Crescente globale): Il $1^\circ$ tris vale $4$, il $2^\circ$ vale $6$, poi $8, 10, 12, 15, 20, 25, \dots$ ($+5$ per ogni tris successivo al sesto).
    - `'FIXED_SET'` (Valore fisso per combinazione): Tre Fanti $= 4$, Tre Cavalli $= 6$, Tre Cannoni $= 8$, Uno per tipo (o con Jolly) $= 10$.
@@ -160,8 +160,8 @@ L'Host può configurare fino a **8 giocatori** (umani o Generali IA) e personali
    - `'DOMINATION_100'`: Conquistare tutti i 42/48 territori.
    - `'DOMINATION_80'`: Controllare l'$80\%$ della mappa a fine turno/round ($34$ su $42$ territori, oppure $38$ su $48$ territori).
    - `'DOMINATION_60'`: Controllare il $60\%$ della mappa a fine turno/round ($25$ su $42$ territori, oppure $33$ su $48$ territori).
-   - `'MISSION'` _(Obiettivi Segreti)_: Ogni giocatore pesca una carta missione segreta (es. _"Conquista Europa, Oceania e un terzo continente a scelta"_ oppure _"Elimina l'armata Rossa; se sei tu o se viene eliminata da altri, conquista il $60\%$ della mappa"_). Quando il requisito è soddisfatto, il pulsante **Mission** lampeggia e il giocatore può reclamare la vittoria.
-   - `'CAPITAL'`: Ogni giocatore sceglie segretamente la propria Capitale iniziale. Per vincere occorre mantenere la propria Capitale e conquistare $N$ Capitali nemiche (in base al numero di giocatori).
+   - `'MISSION'` _(Obiettivi Segreti)_: Ogni giocatore pesca una carta missione segreta da un mazzo misto: coppie di continenti (con o senza un terzo continente a scelta), numero di territori (24 su 42, oppure 18 con almeno 2 armate ciascuno, scalati sulla mappa a 48) ed eliminazione di un avversario (es. _"Elimina l'armata Rossa; se sei tu o se viene eliminata da altri, conquista il $60%$ della mappa"_). Quando il requisito è soddisfatto, il pulsante **Mission** si attiva e il giocatore reclama la vittoria con `CLAIM_MISSION_VICTORY`.
+   - `'CAPITAL'`: Ogni giocatore sceglie segretamente la propria Capitale iniziale tra i propri territori; le Capitali vengono rivelate quando tutti hanno scelto. Per vincere occorre mantenere la propria Capitale e controllare $N$ Capitali nemiche: tutte con 2-3 giocatori, $2$ con 4, $3$ con 5-6, $4$ con 7-8.
 
 ### 4.2 Dotazione Iniziale di Armate
 
@@ -424,7 +424,10 @@ export interface PlayerViewState {
 // Union Type esaustivo di tutti i comandi accettati dal motore
 export type GameCommand =
   | { type: 'CLAIM_TERRITORY'; playerId: string; territoryId: string }
-  | { type: 'SUBMIT_ELECTION_BIDS'; playerId: string; bids: Record<string, number> }
+  | { type: 'PLACE_BID'; playerId: string; raise: 5 | 10 }
+  | { type: 'CLOSE_AUCTION_LOT'; playerId: string } // inviato solo dall'orologio dell'Host
+  | { type: 'CHOOSE_CAPITAL'; playerId: string; territoryId: string }
+  | { type: 'CLAIM_MISSION_VICTORY'; playerId: string }
   | { type: 'TRADE_CARDS'; playerId: string; cardIds: [string, string, string] }
   | { type: 'PLACE_REINFORCEMENT'; playerId: string; territoryId: string; armies: number }
   | { type: 'PROPOSE_ALLIANCE'; playerId: string; targetPlayerId: string; level: AllianceLevel }

@@ -8,7 +8,7 @@ Source: `src/engine/risk-engine.ts`.
 
 | Member | Description |
 | --- | --- |
-| `static createNewGame({ mapVariant, players, seed })` | Builds a new match: deals territories, spreads armies, shuffles the deck, computes player one's pool. |
+| `static createNewGame({ mapVariant, players, seed, settings? })` | Builds a new match with `GameSettings` (default `DEFAULT_GAME_SETTINGS`): runs the automatic setup steps and stops at the first `SETUP_*` phase that needs players. |
 | `constructor(initialState: FullGameState)` | Restores a match from a saved state. Deep clones it and fills missing `deployedThisTurn` and `fortifySourceId`. |
 | `dispatch(command: GameCommand): ActionResult` | Validates and applies one command. |
 | `getPlayerView(viewerId: string \| null): PlayerViewState` | Returns a deep-cloned view without PRNG state and deck contents. Only the viewer's hand is visible; `null` hides every hand. |
@@ -96,7 +96,8 @@ These functions live in `src/engine/map/map-graph.helper.ts`.
 - `createShuffledDeck(graph, rng)` builds the territory cards and 2 jokers, then shuffles.
 - `isValidCardSet(cards)` checks a set of three.
 - `findValidCardSetInHand(hand)` returns the first valid set, or `null`.
-- `getCardTradeBonus(tradesCount)` returns the value of the next trade, zero-based.
+- `getCardTradeBonus(mode, tradesCount, cards)` returns the value of the next trade: the global scale for `ASCENDING`, the set value for `FIXED_SET`.
+- `rules/victory.helper.ts`, `rules/missions.helper.ts` and `rules/setup.helper.ts` hold the SPEC 4.1 goals, the mission deck and the GRAB, ELECTION and deployment steps.
 
 ## PRNG
 

@@ -1,6 +1,6 @@
 // src/engine/rules/cards.helper.ts
 import { MapGraph } from '@engine/map/map.models';
-import { CardSymbol, TerritoryCard } from '@engine/models/game.models';
+import { CardSymbol, CardTradeMode, TerritoryCard } from '@engine/models/game.models';
 import { SeededRng } from '@engine/utils/prng';
 
 const SYMBOLS: CardSymbol[] = ['INFANTRY', 'CAVALRY', 'ARTILLERY'];
@@ -62,14 +62,34 @@ export function findValidCardSetInHand(
   return null;
 }
 
+const ASCENDING_SCALE = [4, 6, 8, 10, 12, 15];
+const FIXED_SET_VALUES: Record<Exclude<CardSymbol, 'WILD'>, number> = {
+  INFANTRY: 4,
+  CAVALRY: 6,
+  ARTILLERY: 8,
+};
+const FIXED_SET_MIXED = 10;
+
 /**
- * Calcola quante armate vale lo scambio numero N (0-indexed: 0 = primo scambio).
- * Scala Risk II: 4, 6, 8, 10, 12, 15, e poi +5 per ogni scambio successivo.
+ * Armies a valid set is worth (SPEC 4.1, cardTradeMode).
+ * ASCENDING: by trade number across the match (0 = first), 4, 6, 8, 10, 12, 15, then +5 each.
+ * FIXED_SET: three infantry 4, three cavalry 6, three artillery 8, one of each or any wild 10.
  */
-export function getCardTradeBonus(tradesCount: number): number {
-  const fixedScale = [4, 6, 8, 10, 12, 15];
-  if (tradesCount < fixedScale.length) {
-    return fixedScale[tradesCount];
+export function getCardTradeBonus(
+  mode: CardTradeMode,
+  tradesCount: number,
+  cards: readonly TerritoryCard[],
+): number {
+  if (mode === 'FIXED_SET') {
+    const symbols = new Set(cards.map((c) => c.symbol));
+    const [only] = [...symbols];
+
+    return symbols.size === 1 && only !== 'WILD' ? FIXED_SET_VALUES[only] : FIXED_SET_MIXED;
   }
-  return 15 + (tradesCount - fixedScale.length + 1) * 5;
+
+  if (tradesCount < ASCENDING_SCALE.length) {
+    return ASCENDING_SCALE[tradesCount];
+  }
+
+  return 15 + (tradesCount - ASCENDING_SCALE.length + 1) * 5;
 }

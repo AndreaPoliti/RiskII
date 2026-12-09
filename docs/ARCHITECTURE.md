@@ -46,12 +46,14 @@ The engine never reads the clock: the caller passes the seed, and combat reports
 
 | File | Responsibility |
 | --- | --- |
-| `gateway/local-session.gateway.ts` | `LocalSessionGateway`: owns the engine, exposes state as signals, runs the AI loop, hosts or joins P2P rooms, triggers saves. |
+| `gateway/game-session.gateway.ts` | `GameSessionGateway` interface: the signals and methods the UI may use. Components inject it through the `GAME_SESSION_GATEWAY` token, which resolves to `LocalSessionGateway`. |
+| `gateway/local-session.gateway.ts` | `LocalSessionGateway`: owns the engine, exposes state as signals, runs the AI loop, applies the lobby and P2P session rules, triggers saves. |
+| `network/peer-transport.ts` | `PeerTransport`: PeerJS peer lifecycle, room codes, one data connection per guest bound to its first `JOIN_LOBBY` secret, message routing. |
 | `network/p2p.models.ts` | Lobby slot type and the guest/host message unions. |
 | `storage/game-storage.service.ts` | `GameStorageService`: Dexie database for saves. |
 | `pwa/pwa-installer.service.ts` | `PwaInstallerService`: install prompt, standalone and online detection. |
 
-All services are root singletons (`providedIn: 'root'`).
+All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a plain class owned by `LocalSessionGateway`.
 
 ### UI (`src/app/`)
 
@@ -126,7 +128,7 @@ These rules come from `CLAUDE.md` and [SPEC.md](SPEC.md) section 2.
 | Engine is pure TypeScript, no Angular, `window`, `document` or `localStorage` | Respected. |
 | No `Math.random()` in the engine, use `SeededRng` | Respected inside the engine. |
 | No `Date.now()` in the engine | Respected. `createNewGame` requires a seed. |
-| UI dispatches commands through a session gateway | Respected, but there is no `GameSessionGateway` interface; components inject the concrete `LocalSessionGateway`. |
+| UI dispatches commands through a session gateway | Respected. Components inject the `GameSessionGateway` interface through `GAME_SESSION_GATEWAY`. |
 | UI reads only `PlayerViewState` | Respected; the view can still contain every hand, see above. |
 | Standalone components, signals, new control flow | Respected. |
 

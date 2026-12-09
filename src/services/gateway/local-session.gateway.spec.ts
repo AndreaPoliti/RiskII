@@ -1,11 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import type { DataConnection } from 'peerjs';
-import { FullGameState, PlayerConfig, TerritoryCard } from '@engine/models/game.models';
+import {
+  DEFAULT_GAME_SETTINGS,
+  FullGameState,
+  PlayerConfig,
+  TerritoryCard,
+} from '@engine/models/game.models';
 import { RiskEngine } from '@engine/risk-engine';
 import { ClientToHostMessage, HostToClientMessage } from '@services/network/p2p.models';
 import { GameStorageService, SavedGameRecord } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
-import { createRoomCode, LocalSessionGateway } from './local-session.gateway';
+import { GAME_SESSION_GATEWAY } from './game-session.gateway';
+import { LocalSessionGateway } from './local-session.gateway';
 
 const SECRET_STORAGE_KEY = 'risik2_client_secret_id';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -93,9 +99,18 @@ function becomeHost(gateway: LocalSessionGateway): string {
 
 function connectGuest(gateway: LocalSessionGateway): FakeConnection {
   const conn = new FakeConnection();
-  gateway['setupHostIncomingConnection'](conn as unknown as DataConnection);
+  gateway['transport'].acceptGuestConnection(conn as unknown as DataConnection);
   return conn;
 }
+
+describe('GameSessionGateway contract', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('resolves the UI gateway token to the local session gateway', () => {
+    const gateway = createGateway();
+    expect(TestBed.inject(GAME_SESSION_GATEWAY)).toBe(gateway);
+  });
+});
 
 describe('LocalSessionGateway P2P security', () => {
   beforeEach(() => localStorage.clear());
@@ -218,14 +233,6 @@ describe('LocalSessionGateway P2P security', () => {
     createGateway();
     expect(localStorage.getItem(SECRET_STORAGE_KEY)).toBe(existing);
   });
-
-  it('creates 6-character room codes from an unambiguous alphabet', () => {
-    const codes = Array.from({ length: 200 }, () => createRoomCode());
-    for (const code of codes) {
-      expect(code).toMatch(/^RSK-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
-    }
-    expect(new Set(codes).size).toBeGreaterThan(190);
-  });
 });
 
 describe('LocalSessionGateway hidden information', () => {
@@ -243,7 +250,10 @@ describe('LocalSessionGateway hidden information', () => {
     becomeHost(gateway);
     gateway.loadSavedGame(savedRecord(stateWithHands(players)));
     const conn = new FakeConnection();
-    gateway['guestConnections'].set('no-slot-secret', conn as unknown as DataConnection);
+    gateway['transport']['guestConnections'].set(
+      'no-slot-secret',
+      conn as unknown as DataConnection,
+    );
 
     gateway['broadcastGameStateFromHost']();
 
@@ -332,5 +342,126 @@ describe('LocalSessionGateway HotSeat', () => {
     expect(gateway.hotSeatHandoffPlayer()).toBeNull();
     expect(gateway.state().players[0].cards.every(isHidden)).toBe(false);
     expect(gateway.state().players[1].cards.every(isHidden)).toBe(true);
+  });
+});
+
+describe('LocalSessionGateway game settings', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.useRealTimers());
+
+  it('starts the new game with the lobby settings', () => {
+    const gateway = createGateway();
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, cardTradeMode: 'FIXED_SET' });
+
+    gateway.startNewGame();
+
+    expect(gateway.state().settings.cardTradeMode).toBe('FIXED_SET');
+  });
+
+  it('sends the lobby settings to guests', () => {
+    const gateway = createGateway();
+    becomeHost(gateway);
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, victoryCondition: 'MISSION' });
+    const conn = connectGuest(gateway);
+
+    conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+
+    expect(conn.last('LOBBY_SYNC').settings.victoryCondition).toBe('MISSION');
+  });
+});
+
+describe('LocalSessionGateway election auction clock', () => {
+  const humans: PlayerConfig[] = [
+    { id: 'p1', name: 'Uno', color: '#ef4444', isAi: false },
+    { id: 'p2', name: 'Due', color: '#3b82f6', isAi: false },
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function startElection(players: PlayerConfig[]): LocalSessionGateway {
+    const gateway = createGateway();
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, territoryAllocation: 'ELECTION' });
+    gateway.startNewGame('CLASSIC_42', players);
+    return gateway;
+  }
+
+  const lot = (gateway: LocalSessionGateway) => gateway.state().auction!.currentTerritoryId;
+
+  it('shows a 5-second countdown after 5 seconds without bids, then closes the lot', () => {
+    const gateway = startElection(humans);
+    const first = lot(gateway);
+
+    vi.advanceTimersByTime(4_900);
+    expect(gateway.auctionCountdown()).toBeNull();
+
+    vi.advanceTimersByTime(300);
+    expect(gateway.auctionCountdown()).toBe(5);
+
+    vi.advanceTimersByTime(5_000);
+    expect(lot(gateway)).not.toBe(first);
+    expect(gateway.state().auction!.queue.at(-1)).toBe(first);
+  });
+
+  it('restarts the wait after a bid', () => {
+    const gateway = startElection(humans);
+    const first = lot(gateway);
+
+    vi.advanceTimersByTime(7_000);
+    gateway.dispatch({ type: 'PLACE_BID', playerId: 'p2', raise: 5 });
+    vi.advanceTimersByTime(4_000);
+
+    expect(gateway.auctionCountdown()).toBeNull();
+    expect(lot(gateway)).toBe(first);
+
+    vi.advanceTimersByTime(6_500);
+    expect(gateway.state().territories[first].ownerId).toBe('p2');
+  });
+
+  it('closes a lot after 60 seconds even while bids go on', () => {
+    const gateway = startElection(humans);
+    const first = lot(gateway);
+
+    for (let second = 0; second < 56; second += 4) {
+      const bidder = second % 8 === 0 ? 'p1' : 'p2';
+      gateway.dispatch({ type: 'PLACE_BID', playerId: bidder, raise: 5 });
+      vi.advanceTimersByTime(4_000);
+    }
+    vi.advanceTimersByTime(4_500);
+
+    expect(gateway.state().territories[first].ownerId).not.toBeNull();
+  });
+
+  it('lets AI generals bid', () => {
+    const gateway = startElection([
+      humans[0],
+      { id: 'p2', name: 'Due', color: '#3b82f6', isAi: true, aiGeneralId: 'NAPOLEON' },
+    ]);
+
+    vi.advanceTimersByTime(2_000);
+
+    expect(gateway.state().auction!.highBidderId).toBe('p2');
+  });
+
+  it('never lets a guest close a lot', () => {
+    const gateway = createGateway();
+    becomeHost(gateway);
+    const conn = connectGuest(gateway);
+    conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, territoryAllocation: 'ELECTION' });
+    gateway.startNewGame('CLASSIC_42', humans);
+    const first = lot(gateway);
+
+    conn.receive({
+      type: 'GAME_COMMAND',
+      clientSecretId: 'guest-secret',
+      command: { type: 'CLOSE_AUCTION_LOT', playerId: 'p2' },
+    });
+
+    expect(lot(gateway)).toBe(first);
+    expect(conn.last('COMMAND_ERROR').error).toBeTruthy();
   });
 });

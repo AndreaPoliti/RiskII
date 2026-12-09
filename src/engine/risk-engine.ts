@@ -3,7 +3,10 @@ import { areTerritoriesAdjacent, buildMapGraph } from './map/map-graph.helper';
 import { MapGraph, MapVariant, TerritoryId } from './map/map.models';
 import {
   ActionResult,
+  AuctionState,
   CombatReport,
+  DEFAULT_GAME_SETTINGS,
+  GameSettings,
   DieDuelResult,
   FullGameState,
   GameCommand,
@@ -18,6 +21,20 @@ import {
   calculateRisk2Reinforcements,
   getTerritoryDeployQuota,
 } from './rules/reinforcements.helper';
+import { dealMissions } from './rules/missions.helper';
+import {
+  claimTerritory,
+  createAuction,
+  distributeRemainingArmies,
+  pickPlayerWithFewestTerritories,
+} from './rules/setup.helper';
+import { getStartingArmies } from './rules/starting-armies.helper';
+import {
+  countOwnedTerritories,
+  getDominationThreshold,
+  hasCapitalVictory,
+  isMissionAccomplished,
+} from './rules/victory.helper';
 import { SeededRng } from './utils/prng';
 
 export class RiskEngine {
@@ -29,6 +46,11 @@ export class RiskEngine {
     this.state.deployedThisTurn ??= {};
     this.state.fortifySourceId ??= null;
     this.state.combatSequence ??= 0;
+    this.state.settings = { ...DEFAULT_GAME_SETTINGS, ...this.state.settings };
+    this.state.auction ??= null;
+    this.state.pendingCapitals ??= {};
+    this.state.capitals ??= {};
+    this.state.missions ??= {};
     if (this.state.lastCombat) {
       this.state.lastCombat.id ??= 0;
     }
@@ -39,69 +61,55 @@ export class RiskEngine {
     mapVariant: MapVariant;
     players: PlayerConfig[];
     seed: number;
+    settings?: Partial<GameSettings>;
   }): RiskEngine {
     const seed = options.seed;
+    const settings: GameSettings = { ...DEFAULT_GAME_SETTINGS, ...options.settings };
     const rng = new SeededRng(seed);
     const graph = buildMapGraph(options.mapVariant);
-
-    const startingArmiesPerPlayer: Record<number, number> = {
-      2: 40,
-      3: 35,
-      4: 30,
-      5: 25,
-      6: 20,
-    };
-    const initialPool = startingArmiesPerPlayer[options.players.length] ?? 30;
+    const initialPool = getStartingArmies(options.players.length, options.mapVariant);
 
     const players: PlayerState[] = options.players.map((p) => ({
       ...p,
       isEliminated: false,
-      reinforcementsAvailable: 0,
+      eliminatedBy: null,
+      reinforcementsAvailable: initialPool,
       conqueredTerritoryThisTurn: false,
       cards: [],
     }));
 
-    const shuffledNodes = rng.shuffle(graph.territoryList);
     const territories = {} as Record<TerritoryId, TerritoryState>;
-    const remainingArmies = new Map<string, number>(players.map((p) => [p.id, initialPool]));
+    for (const node of graph.territoryList) {
+      territories[node.id] = { id: node.id, ownerId: null, armies: 0 };
+    }
 
-    shuffledNodes.forEach((node, idx) => {
-      const owner = players[idx % players.length];
-      territories[node.id] = {
-        id: node.id,
-        ownerId: owner.id,
-        armies: 1,
-      };
-      remainingArmies.set(owner.id, (remainingArmies.get(owner.id) ?? 1) - 1);
-    });
-
-    // Il piazzamento iniziale distribuisce le truppe senza il vincolo (1 + confinanti)
-    for (const player of players) {
-      const ownedIds = Object.values(territories)
-        .filter((t) => t.ownerId === player.id)
-        .map((t) => t.id);
-
-      let left = remainingArmies.get(player.id) ?? 0;
-      while (left > 0 && ownedIds.length > 0) {
-        const randomTerritoryId = ownedIds[rng.nextInt(0, ownedIds.length - 1)];
-        territories[randomTerritoryId].armies += 1;
-        left--;
+    if (settings.territoryAllocation === 'RANDOM') {
+      rng.shuffle(graph.territoryList).forEach((node, idx) => {
+        claimTerritory(territories[node.id], players[idx % players.length]);
+      });
+      // Without setup choices left, the armies are placed now, as older matches did.
+      if (settings.initialDeployment === 'AUTOMATIC' && settings.victoryCondition !== 'CAPITAL') {
+        distributeRemainingArmies(territories, players, rng);
       }
     }
 
     const deck = createShuffledDeck(graph, rng);
-
-    const firstPlayer = players[0];
-    const breakdown = calculateRisk2Reinforcements(graph, territories, firstPlayer.id);
-    firstPlayer.reinforcementsAvailable = breakdown.totalArmies;
+    const playerIds = players.map((p) => p.id);
+    const missions =
+      settings.victoryCondition === 'MISSION' ? dealMissions(graph, playerIds, rng) : {};
+    const auction: AuctionState | null =
+      settings.territoryAllocation === 'ELECTION'
+        ? createAuction(rng.shuffle(graph.territoryList.map((t) => t.id)), playerIds)
+        : null;
 
     const initialState: FullGameState = {
       gameId: `risik2-${seed}`,
       mapVariant: options.mapVariant,
+      settings,
       rngState: rng.state,
       turnNumber: 1,
       activePlayerIndex: 0,
-      phase: 'DEPLOY',
+      phase: 'SETUP_ALLOCATION',
       players,
       territories,
       deployedThisTurn: {},
@@ -112,11 +120,18 @@ export class RiskEngine {
       combatSequence: 0,
       pendingOccupation: null,
       lastCombat: null,
-      lastReinforcementBreakdown: breakdown,
+      lastReinforcementBreakdown: null,
       winnerId: null,
+      auction,
+      pendingCapitals: {},
+      capitals: {},
+      missions,
     };
 
-    return new RiskEngine(initialState);
+    const engine = new RiskEngine(initialState);
+    engine.advanceSetup();
+
+    return engine;
   }
 
   public getFullState(): FullGameState {
@@ -146,8 +161,13 @@ export class RiskEngine {
       };
     });
 
+    const onlyViewer = <T>(entries: Record<string, T>): Record<string, T> =>
+      viewerId !== null && entries[viewerId] !== undefined ? { [viewerId]: entries[viewerId] } : {};
+
     return {
       ...view,
+      missions: onlyViewer(view.missions),
+      pendingCapitals: onlyViewer(view.pendingCapitals),
       deckCount: deck.length,
     };
   }
@@ -164,16 +184,33 @@ export class RiskEngine {
       return this.fail('La partita è già terminata.');
     }
 
+    // The open auction takes bids from every player, and its clock closes lots.
+    if (command.type === 'PLACE_BID') {
+      return this.handlePlaceBid(command.playerId, command.raise);
+    }
+
+    if (command.type === 'CLOSE_AUCTION_LOT') {
+      return this.handleCloseAuctionLot();
+    }
+
     const activePlayer = this.state.players[this.state.activePlayerIndex];
     if (command.playerId !== activePlayer.id) {
       return this.fail(`Non è il turno di ${command.playerId}.`);
     }
 
     switch (command.type) {
+      case 'CLAIM_TERRITORY':
+        return this.handleClaimTerritory(command.territoryId);
+      case 'CHOOSE_CAPITAL':
+        return this.handleChooseCapital(command.territoryId);
+      case 'CLAIM_MISSION_VICTORY':
+        return this.handleClaimMissionVictory();
       case 'TRADE_CARDS':
         return this.handleTradeCards(command.cardIds);
       case 'DEPLOY_ARMIES':
-        return this.handleDeploy(command.territoryId, command.armies);
+        return this.state.phase === 'SETUP_DEPLOYMENT'
+          ? this.handleSetupDeploy(command.territoryId, command.armies)
+          : this.handleDeploy(command.territoryId, command.armies);
       case 'ATTACK':
         return this.handleAttack(command.fromId, command.toId, command.mode, command.attackerDice);
       case 'OCCUPY_TERRITORY':
@@ -185,6 +222,233 @@ export class RiskEngine {
       case 'END_TURN':
         return this.handleEndTurn();
     }
+  }
+
+  // ================= SETUP (SPEC 4.1) =================
+
+  private isSetupPhase(): boolean {
+    return this.state.phase.startsWith('SETUP_');
+  }
+
+  /**
+   * Moves the setup to its next step: allocation, capital choice, deployment,
+   * then the first DEPLOY turn. Called after every setup command.
+   */
+  private advanceSetup(): void {
+    const { settings } = this.state;
+    const alive = () => this.state.players.filter((p) => !p.isEliminated);
+
+    if (Object.values(this.state.territories).some((t) => t.ownerId === null)) {
+      this.state.phase = 'SETUP_ALLOCATION';
+      return;
+    }
+
+    this.state.auction = null;
+    for (const player of this.state.players) {
+      const ownsAny = Object.values(this.state.territories).some((t) => t.ownerId === player.id);
+      if (!ownsAny) {
+        player.isEliminated = true;
+        player.reinforcementsAvailable = 0;
+      }
+    }
+
+    if (settings.victoryCondition === 'CAPITAL' && Object.keys(this.state.capitals).length === 0) {
+      const next = alive().find((p) => !this.state.pendingCapitals[p.id]);
+      if (next) {
+        this.state.phase = 'SETUP_CAPITAL';
+        this.state.activePlayerIndex = this.state.players.indexOf(next);
+        return;
+      }
+      this.state.capitals = { ...this.state.pendingCapitals };
+      this.state.pendingCapitals = {};
+    }
+
+    const withPool = alive().find((p) => p.reinforcementsAvailable > 0);
+    if (withPool && settings.initialDeployment === 'MANUAL') {
+      this.state.phase = 'SETUP_DEPLOYMENT';
+      this.state.activePlayerIndex = this.state.players.indexOf(withPool);
+      return;
+    }
+    if (withPool) {
+      const rng = new SeededRng(this.state.rngState);
+      distributeRemainingArmies(this.state.territories, this.state.players, rng);
+      this.state.rngState = rng.state;
+    }
+
+    this.startFirstTurn();
+  }
+
+  private startFirstTurn(): void {
+    const first = this.state.players.find((p) => !p.isEliminated)!;
+    const breakdown = calculateRisk2Reinforcements(this.graph, this.state.territories, first.id);
+
+    for (const player of this.state.players) {
+      player.reinforcementsAvailable = 0;
+    }
+    first.reinforcementsAvailable = breakdown.totalArmies;
+    this.state.activePlayerIndex = this.state.players.indexOf(first);
+    this.state.turnNumber = 1;
+    this.state.phase = 'DEPLOY';
+    this.state.deployedThisTurn = {};
+    this.state.lastReinforcementBreakdown = breakdown;
+  }
+
+  /** The next player in turn order, skipping eliminated players. */
+  private passToNextPlayer(): void {
+    const total = this.state.players.length;
+    let next = this.state.activePlayerIndex;
+
+    do {
+      next = (next + 1) % total;
+    } while (this.state.players[next].isEliminated);
+    this.state.activePlayerIndex = next;
+  }
+
+  private handleClaimTerritory(territoryId: TerritoryId): string | null {
+    if (
+      this.state.phase !== 'SETUP_ALLOCATION' ||
+      this.state.settings.territoryAllocation !== 'GRAB'
+    ) {
+      return this.fail('Puoi scegliere un territorio solo durante l’assegnazione GRAB.');
+    }
+
+    const territory = this.state.territories[territoryId];
+    if (!territory || territory.ownerId !== null) {
+      return this.fail('Il territorio è già stato preso.');
+    }
+
+    claimTerritory(territory, this.state.players[this.state.activePlayerIndex]);
+    this.passToNextPlayer();
+    this.advanceSetup();
+
+    return this.ok();
+  }
+
+  private handlePlaceBid(playerId: string, raise: number): string | null {
+    const auction = this.state.auction;
+    if (this.state.phase !== 'SETUP_ALLOCATION' || !auction) {
+      return this.fail('Nessuna asta in corso.');
+    }
+    if (raise !== 5 && raise !== 10) {
+      return this.fail('Puoi rilanciare solo di 5 o 10 punti.');
+    }
+
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player || player.isEliminated) {
+      return this.fail('Giocatore non valido.');
+    }
+    if (auction.highBidderId === playerId) {
+      return this.fail('Sei già il miglior offerente.');
+    }
+
+    const bid = auction.highBid + raise;
+    if (bid > (auction.budgets[playerId] ?? 0)) {
+      return this.fail('Punti insufficienti per questa offerta.');
+    }
+
+    auction.highBid = bid;
+    auction.highBidderId = playerId;
+
+    return this.ok();
+  }
+
+  /**
+   * Closes the current lot. The high bidder pays and takes the territory; an
+   * unsold lot goes back to the queue once, then to the player with fewest territories.
+   */
+  private handleCloseAuctionLot(): string | null {
+    const auction = this.state.auction;
+    if (this.state.phase !== 'SETUP_ALLOCATION' || !auction) {
+      return this.fail('Nessuna asta in corso.');
+    }
+
+    const lotId = auction.currentTerritoryId;
+    const winner = this.state.players.find((p) => p.id === auction.highBidderId);
+
+    if (winner) {
+      auction.budgets[winner.id] -= auction.highBid;
+      claimTerritory(this.state.territories[lotId], winner);
+    } else if (!auction.requeued.includes(lotId)) {
+      auction.requeued.push(lotId);
+      auction.queue.push(lotId);
+    } else {
+      const rng = new SeededRng(this.state.rngState);
+      const players = this.state.players.filter((p) => !p.isEliminated);
+      claimTerritory(
+        this.state.territories[lotId],
+        pickPlayerWithFewestTerritories(this.state.territories, players, rng),
+      );
+      this.state.rngState = rng.state;
+    }
+
+    const next = auction.queue.shift();
+    auction.highBid = 0;
+    auction.highBidderId = null;
+    if (next) {
+      auction.currentTerritoryId = next;
+    }
+    this.advanceSetup();
+
+    return this.ok();
+  }
+
+  private handleChooseCapital(territoryId: TerritoryId): string | null {
+    if (this.state.phase !== 'SETUP_CAPITAL') {
+      return this.fail('Non è il momento di scegliere la capitale.');
+    }
+
+    const player = this.state.players[this.state.activePlayerIndex];
+    if (this.state.territories[territoryId]?.ownerId !== player.id) {
+      return this.fail('La capitale deve essere un tuo territorio.');
+    }
+
+    this.state.pendingCapitals[player.id] = territoryId;
+    this.advanceSetup();
+
+    return this.ok();
+  }
+
+  private handleSetupDeploy(territoryId: TerritoryId, armies: number): string | null {
+    const player = this.state.players[this.state.activePlayerIndex];
+    const territory = this.state.territories[territoryId];
+
+    if (!territory || territory.ownerId !== player.id) {
+      return this.fail('Puoi schierare armate solo sui tuoi territori.');
+    }
+
+    const count = Math.min(Math.floor(armies), player.reinforcementsAvailable);
+    if (count <= 0) {
+      return this.fail('Inserisci un numero di armate maggiore di zero.');
+    }
+
+    territory.armies += count;
+    player.reinforcementsAvailable -= count;
+    if (player.reinforcementsAvailable === 0) {
+      this.advanceSetup();
+    }
+
+    return this.ok();
+  }
+
+  private handleClaimMissionVictory(): string | null {
+    if (this.state.settings.victoryCondition !== 'MISSION' || this.isSetupPhase()) {
+      return this.fail('Non c’è nessuna missione da reclamare.');
+    }
+
+    const player = this.state.players[this.state.activePlayerIndex];
+    if (!isMissionAccomplished(this.state, this.graph, player.id)) {
+      return this.fail('La tua missione non è ancora compiuta.');
+    }
+
+    this.declareWinner(player.id);
+
+    return this.ok();
+  }
+
+  private declareWinner(playerId: string): void {
+    this.state.winnerId = playerId;
+    this.state.phase = 'GAME_OVER';
+    this.state.pendingOccupation = null;
   }
 
   // ================= HANDLER DELLE FASI =================
@@ -213,7 +477,11 @@ export class RiskEngine {
       return this.fail('Combinazione non valida: servono 3 simboli uguali, 3 diversi o un Jolly.');
     }
 
-    const bonusArmies = getCardTradeBonus(this.state.cardTradesCount);
+    const bonusArmies = getCardTradeBonus(
+      this.state.settings.cardTradeMode,
+      this.state.cardTradesCount,
+      tuple,
+    );
     this.state.cardTradesCount += 1;
     player.reinforcementsAvailable += bonusArmies;
 
@@ -304,6 +572,7 @@ export class RiskEngine {
     }
 
     const defenderPlayerId = to.ownerId;
+    if (defenderPlayerId === null) return this.fail('Territorio non valido.');
     const rng = new SeededRng(this.state.rngState);
     let totalAttackerLosses = 0;
     let totalDefenderLosses = 0;
@@ -383,6 +652,13 @@ export class RiskEngine {
       }
 
       this.checkPlayerElimination(defenderPlayerId, player);
+      if (
+        this.state.winnerId === null &&
+        this.state.settings.victoryCondition === 'CAPITAL' &&
+        hasCapitalVictory(this.state, player.id)
+      ) {
+        this.declareWinner(player.id);
+      }
       if (this.state.phase === 'ATTACK') {
         this.resumeAttackAfterConquest(player);
       }
@@ -489,11 +765,20 @@ export class RiskEngine {
   }
 
   private handleEndTurn(): string | null {
-    if (this.state.phase === 'DEPLOY' || this.state.phase === 'OCCUPY') {
+    if (this.state.phase === 'DEPLOY' || this.state.phase === 'OCCUPY' || this.isSetupPhase()) {
       return this.fail('Completa prima la fase corrente.');
     }
 
     const currentPlayer = this.state.players[this.state.activePlayerIndex];
+    const threshold = getDominationThreshold(
+      this.state.settings.victoryCondition,
+      this.state.mapVariant,
+    );
+
+    if (threshold !== null && countOwnedTerritories(this.state, currentPlayer.id) >= threshold) {
+      this.declareWinner(currentPlayer.id);
+      return this.ok();
+    }
 
     if (currentPlayer.conqueredTerritoryThisTurn) {
       this.drawCardForPlayer(currentPlayer);
@@ -551,6 +836,7 @@ export class RiskEngine {
       const eliminated = this.state.players.find((p) => p.id === defeatedPlayerId);
       if (eliminated && !eliminated.isEliminated) {
         eliminated.isEliminated = true;
+        eliminated.eliminatedBy = conqueror.id;
         conqueror.cards.push(...eliminated.cards);
         eliminated.cards = [];
       }
@@ -558,9 +844,7 @@ export class RiskEngine {
 
     const alivePlayers = this.state.players.filter((p) => !p.isEliminated);
     if (alivePlayers.length === 1) {
-      this.state.winnerId = alivePlayers[0].id;
-      this.state.phase = 'GAME_OVER';
-      this.state.pendingOccupation = null;
+      this.declareWinner(alivePlayers[0].id);
     }
   }
 
