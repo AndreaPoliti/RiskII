@@ -1,6 +1,6 @@
 // src/app/components/hot-seat-handoff/hot-seat-handoff.component.ts
 import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
-import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 
 @Component({
   selector: 'app-hot-seat-handoff',
@@ -12,7 +12,7 @@ import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
  * hidden, until the next human confirms that they hold the device.
  */
 export class HotSeatHandoffComponent {
-  readonly gateway = inject(LocalSessionGateway);
+  readonly gateway = inject(GAME_SESSION_GATEWAY);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {

@@ -39,7 +39,7 @@ WS4 runs first, so later workstreams have a working test runner.
 
 ## WS6 SPEC roadmap
 
-- [ ] WS6-T1 Introduce a `GameSessionGateway` interface and split network code out of `LocalSessionGateway`.
+- [x] WS6-T1 Introduce a `GameSessionGateway` interface and split network code out of `LocalSessionGateway`. UI injects `GAME_SESSION_GATEWAY`; PeerJS code lives in `PeerTransport`.
 - [ ] WS6-T2 Add `GameSettings`: allocation, deployment, card mode, victory condition, up to 8 players.
 - [ ] WS6-T3 Move the AI into a Web Worker and extend profiles toward the 16 generals.
 - [ ] WS6-T4 Plan Epic 3, Same-Time mode with I-COM and d12 dice, as its own plan.

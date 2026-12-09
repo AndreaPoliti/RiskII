@@ -5,7 +5,8 @@ import { RiskEngine } from '@engine/risk-engine';
 import { ClientToHostMessage, HostToClientMessage } from '@services/network/p2p.models';
 import { GameStorageService, SavedGameRecord } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
-import { createRoomCode, LocalSessionGateway } from './local-session.gateway';
+import { GAME_SESSION_GATEWAY } from './game-session.gateway';
+import { LocalSessionGateway } from './local-session.gateway';
 
 const SECRET_STORAGE_KEY = 'risik2_client_secret_id';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -93,9 +94,18 @@ function becomeHost(gateway: LocalSessionGateway): string {
 
 function connectGuest(gateway: LocalSessionGateway): FakeConnection {
   const conn = new FakeConnection();
-  gateway['setupHostIncomingConnection'](conn as unknown as DataConnection);
+  gateway['transport'].acceptGuestConnection(conn as unknown as DataConnection);
   return conn;
 }
+
+describe('GameSessionGateway contract', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('resolves the UI gateway token to the local session gateway', () => {
+    const gateway = createGateway();
+    expect(TestBed.inject(GAME_SESSION_GATEWAY)).toBe(gateway);
+  });
+});
 
 describe('LocalSessionGateway P2P security', () => {
   beforeEach(() => localStorage.clear());
@@ -218,14 +228,6 @@ describe('LocalSessionGateway P2P security', () => {
     createGateway();
     expect(localStorage.getItem(SECRET_STORAGE_KEY)).toBe(existing);
   });
-
-  it('creates 6-character room codes from an unambiguous alphabet', () => {
-    const codes = Array.from({ length: 200 }, () => createRoomCode());
-    for (const code of codes) {
-      expect(code).toMatch(/^RSK-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
-    }
-    expect(new Set(codes).size).toBeGreaterThan(190);
-  });
 });
 
 describe('LocalSessionGateway hidden information', () => {
@@ -243,7 +245,10 @@ describe('LocalSessionGateway hidden information', () => {
     becomeHost(gateway);
     gateway.loadSavedGame(savedRecord(stateWithHands(players)));
     const conn = new FakeConnection();
-    gateway['guestConnections'].set('no-slot-secret', conn as unknown as DataConnection);
+    gateway['transport']['guestConnections'].set(
+      'no-slot-secret',
+      conn as unknown as DataConnection,
+    );
 
     gateway['broadcastGameStateFromHost']();
 

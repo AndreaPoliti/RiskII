@@ -35,14 +35,16 @@ If `rule-mcp` is not on the `PATH`, the hook prints a warning and lets the commi
 
 ## Tests
 
-Current state, checked with `pnpm ng test --watch=false` on 2026-12-07: 8 files, 45 tests, all green.
+Current state, checked with `pnpm ng test --watch=false` on 2026-12-09: 10 files, 59 tests, all green.
 
 | Spec | Covers |
 | --- | --- |
 | `engine/map/map-graph.helper.spec.ts` | Territory counts and graph symmetry on both variants. |
 | `engine/utils/prng.spec.ts` | PRNG reproducibility per seed, resume from state, dice range, shuffle. |
 | `engine/risk-engine.spec.ts` | Determinism, combat ids, card bonus, forced trade, hidden hands, a scripted game to `GAME_OVER`. |
-| `services/gateway/local-session.gateway.spec.ts` | P2P secrets and binding, room codes, spectator and AI views, HotSeat. |
+| `services/gateway/local-session.gateway.spec.ts` | Gateway token, P2P secrets and slot rules, spectator and AI views, HotSeat. |
+| `services/network/peer-transport.spec.ts` | Connection binding to the first `JOIN_LOBBY` secret, routing, disconnects, room codes. |
+| `services/ui/player-color-sheet.service.spec.ts` | Player color rules and the rejection of unsafe ids and colors. |
 | `app/**` specs | The root component, the board, the lobby and the HotSeat dialog. |
 
 UI and gateway specs replace `GameStorageService` with `FakeGameStorage`, because jsdom has no IndexedDB.

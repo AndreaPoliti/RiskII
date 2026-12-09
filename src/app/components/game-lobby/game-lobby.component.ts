@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AI_GENERALS } from '@engine/ai/ai-bot';
 import { MapVariant } from '@engine/map/map.models';
 import { AiGeneralId, PlayerConfig } from '@engine/models/game.models';
-import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { SavedGameRecord } from '@services/storage/game-storage.service';
 import { LobbySlotInfo } from '@services/network/p2p.models';
 import { PwaInstallerService } from '@services/pwa/pwa-installer.service';
@@ -26,7 +26,7 @@ const PALETTE = [
   templateUrl: './game-lobby.component.html',
 })
 export class GameLobbyComponent {
-  readonly gateway = inject(LocalSessionGateway);
+  readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly pwa = inject(PwaInstallerService);
   readonly generalsList = Object.values(AI_GENERALS);
 

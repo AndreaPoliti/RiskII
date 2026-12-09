@@ -1,6 +1,6 @@
 // src/services/ui/player-color-sheet.service.ts
 import { DOCUMENT, Injectable, effect, inject } from '@angular/core';
-import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 
 /** One colored participant: a player in the match or a slot in the lobby. */
 export interface PlayerColorEntry {
@@ -34,7 +34,7 @@ export function buildPlayerColorRules(
 @Injectable({ providedIn: 'root' })
 export class PlayerColorSheetService {
   private readonly document = inject(DOCUMENT);
-  private readonly gateway = inject(LocalSessionGateway);
+  private readonly gateway = inject(GAME_SESSION_GATEWAY);
 
   constructor() {
     if (!('adoptedStyleSheets' in this.document)) {

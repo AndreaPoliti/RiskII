@@ -6,7 +6,7 @@ import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.hel
 import { MapVariant, TerritoryId, TerritoryNode } from '@engine/map/map.models';
 import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
 import { getTerritoryDeployQuota } from '@engine/rules/reinforcements.helper';
-import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 
 interface EdgeLine {
   key: string;
@@ -25,7 +25,7 @@ interface EdgeLine {
   templateUrl: './map-board.html',
 })
 export class MapBoardComponent {
-  readonly gateway = inject(LocalSessionGateway);
+  readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly Math = Math;
 
   readonly gameState = this.gateway.state;

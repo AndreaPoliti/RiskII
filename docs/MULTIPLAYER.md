@@ -2,7 +2,9 @@
 
 Online play uses PeerJS over WebRTC data channels in a star topology.
 The host browser runs the only `RiskEngine`. Guests send commands and render the views they receive.
-All logic lives in `src/services/gateway/local-session.gateway.ts`. Message types live in `src/services/network/p2p.models.ts`.
+Session rules (slots, command checks, view sync) live in `src/services/gateway/local-session.gateway.ts`.
+The PeerJS transport (peer, connections, secret binding, routing) lives in `src/services/network/peer-transport.ts`.
+Message types live in `src/services/network/p2p.models.ts`.
 
 ## Rooms
 
@@ -17,8 +19,8 @@ All logic lives in `src/services/gateway/local-session.gateway.ts`. Message type
 Each browser keeps a client secret in `localStorage` under `risik2_client_secret_id`.
 It is a UUID v4 from `crypto.randomUUID()`. A stored value in an older format is replaced.
 The host maps lobby slots to secrets through `LobbySlotInfo.assignedClientSecretId`. Secrets never leave the host.
-Each data connection is bound to the secret of its first `JOIN_LOBBY`. Messages before it are ignored,
-and the secret inside later messages is ignored too.
+Each data connection is bound to the secret of its first `JOIN_LOBBY` by `PeerTransport.acceptGuestConnection`. Messages before it are ignored,
+and the secret inside later messages is ignored too. A `JOIN_LOBBY` that carries the host secret is refused.
 
 ## Messages
 
