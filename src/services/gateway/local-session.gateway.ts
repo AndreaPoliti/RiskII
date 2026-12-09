@@ -39,7 +39,10 @@ const AUCTION_LOT_MAX_MS = 60_000;
 const AUCTION_AI_DELAY_MS = 1_200;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** Creates a seed for a new match; the engine itself never reads a random source. */
+/**
+ * Creates a seed for a new match; the engine itself never reads a random source.
+ * The seed only picks where the game PRNG starts: it is not a secret (issue #4).
+ */
 function createGameSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
