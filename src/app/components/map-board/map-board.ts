@@ -50,7 +50,12 @@ export class MapBoardComponent {
     return this.dismissedCombatId() !== cmb.id;
   });
 
-  readonly nextTradeBonus = computed(() => getCardTradeBonus(this.gameState().cardTradesCount));
+  /** Armies of the next trade; FIXED_SET values the set the active player holds. */
+  readonly nextTradeBonus = computed(() => {
+    const s = this.gameState();
+    const set = findValidCardSetInHand(this.activePlayer().cards);
+    return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
+  });
 
   readonly availableCardSet = computed(() => {
     const p = this.activePlayer();
@@ -419,7 +424,7 @@ export class MapBoardComponent {
     return this.getPlayerColorById(ownerId);
   }
 
-  getPlayerColorById(playerId?: string): string {
+  getPlayerColorById(playerId?: string | null): string {
     return this.gameState().players.find((p) => p.id === playerId)?.color ?? '#475569';
   }
 
