@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AI_GENERALS } from '@engine/ai/ai-bot';
 import { MapVariant } from '@engine/map/map.models';
-import { AiGeneralId, PlayerConfig } from '@engine/models/game.models';
+import { AiGeneralId, GameSettings, MAX_PLAYERS, PlayerConfig } from '@engine/models/game.models';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { SavedGameRecord } from '@services/storage/game-storage.service';
 import { LobbySlotInfo } from '@services/network/p2p.models';
@@ -17,7 +17,33 @@ const PALETTE = [
   '#eab308', // Giallo
   '#a855f7', // Viola
   '#f97316', // Arancione
+  '#ec4899', // Rosa
+  '#14b8a6', // Turchese
 ];
+
+/** Lobby choices for each GameSettings field (SPEC 4.1). */
+const SETTING_OPTIONS = {
+  territoryAllocation: [
+    { value: 'RANDOM', label: 'Casuale' },
+    { value: 'GRAB', label: 'A turno (Grab)' },
+    { value: 'ELECTION', label: 'Elezione (asta pubblica)' },
+  ],
+  initialDeployment: [
+    { value: 'AUTOMATIC', label: 'Automatico' },
+    { value: 'MANUAL', label: 'Manuale' },
+  ],
+  cardTradeMode: [
+    { value: 'ASCENDING', label: 'Crescente (4, 6, 8, 10...)' },
+    { value: 'FIXED_SET', label: 'Fisso per combinazione (4/6/8/10)' },
+  ],
+  victoryCondition: [
+    { value: 'DOMINATION_100', label: 'Dominio totale' },
+    { value: 'DOMINATION_80', label: 'Dominio 80%' },
+    { value: 'DOMINATION_60', label: 'Dominio 60%' },
+    { value: 'MISSION', label: 'Missione segreta' },
+    { value: 'CAPITAL', label: 'Capitali' },
+  ],
+} as const;
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -29,6 +55,8 @@ export class GameLobbyComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly pwa = inject(PwaInstallerService);
   readonly generalsList = Object.values(AI_GENERALS);
+  readonly maxPlayers = MAX_PLAYERS;
+  readonly settingOptions = SETTING_OPTIONS;
 
   myPlayerName = 'Comandante';
   joinCodeInput = '';
@@ -41,7 +69,7 @@ export class GameLobbyComponent {
 
   addPlayerSlot(isAi: boolean): void {
     const current = this.gateway.lobbySlots();
-    if (current.length >= 6) return;
+    if (current.length >= MAX_PLAYERS) return;
 
     const idx = current.length;
     const color = PALETTE[idx % PALETTE.length];
@@ -88,6 +116,11 @@ export class GameLobbyComponent {
         slot.name = gen.title.split(' (')[0];
       }
     }
+    this.gateway.broadcastLobbyFromHost();
+  }
+
+  setSetting<K extends keyof GameSettings>(key: K, value: GameSettings[K]): void {
+    this.gateway.lobbySettings.update((settings) => ({ ...settings, [key]: value }));
     this.gateway.broadcastLobbyFromHost();
   }
 

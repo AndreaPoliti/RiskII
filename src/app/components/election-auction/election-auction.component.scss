@@ -1,0 +1,113 @@
+/*
+ * ELECTION auction panel, shown in the bottom HUD during the open auction.
+ * Element and [data-part] / [data-*] selectors only; player colors come from
+ * --player-color, published per [data-player] by PlayerColorSheetService.
+ */
+
+/* ---- Layout ---- */
+:host {
+  display: block;
+  width: 100%;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}
+
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+p {
+  margin: 0;
+}
+
+/* ---- Header and lot ---- */
+[data-part='auction-header'] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  & h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+[data-part='lots-left'] {
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+
+[data-part='countdown'] {
+  align-self: flex-start;
+  background: #7f1d1d;
+  color: #fecaca;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+[data-part='dot'] {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--player-color, #475569);
+}
+
+/* ---- Bidders ---- */
+[data-part='bidder'] {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #0f172a;
+  border: 1px solid var(--player-color, #334155);
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+}
+
+[data-part='budget'] {
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+
+button {
+  background: #d97706;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.3rem 0.65rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+  }
+}
+
+/* ---- Budgets ---- */
+[data-part='budgets'] {
+  color: #cbd5e1;
+  font-size: 0.75rem;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+}

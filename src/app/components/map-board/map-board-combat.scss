@@ -238,3 +238,31 @@
   width: 100%;
   justify-content: flex-end;
 }
+
+/* ---- Setup and goals: capital marks and the secret mission (SPEC 4.1) ---- */
+[data-part='capital-mark'] {
+  fill: var(--player-color, #facc15);
+  stroke: #000000;
+  stroke-width: 0.6px;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+[data-part='mission'] {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 18rem;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #334155;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+
+  & p {
+    margin: 0;
+  }
+}

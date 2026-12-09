@@ -12,6 +12,9 @@
       <div data-part="turn-pill">
         Prossimo Tris: <strong>+{{ nextTradeBonus() }}</strong>
       </div>
+      <div data-part="turn-pill">
+        Vittoria: <strong>{{ victoryLabel() }}</strong>
+      </div>
     </div>
 
     <!-- Strip Giocatori -->
@@ -79,6 +82,7 @@
         @for (t of graph().territoryList; track t.id) {
           <g
             data-part="territory-node"
+            [attr.data-territory]="t.id"
             [attr.data-source]="sourceId() === t.id ? '' : null"
             [attr.data-target]="targetId() === t.id ? '' : null"
             [attr.data-valid-target]="isValidTargetForSource(t.id) ? '' : null"
@@ -126,6 +130,18 @@
               </g>
             }
 
+            @if (capitalOwner(t.id); as capitalPlayerId) {
+              <text
+                x="-20"
+                y="-14"
+                text-anchor="middle"
+                data-part="capital-mark"
+                [attr.data-player]="capitalPlayerId"
+              >
+                ★
+              </text>
+            }
+
             <text y="37" text-anchor="middle" data-part="territory-label">
               {{ t.name }}
             </text>
@@ -133,6 +149,19 @@
         }
       </g>
     </svg>
+
+    <!-- Missione segreta del giocatore locale -->
+    @if (myMission(); as mission) {
+      <aside data-part="mission" aria-label="Missione segreta">
+        <span data-part="tray-title">🎯 Missione</span>
+        <p>{{ missionText(mission) }}</p>
+        @if (canClaimMission()) {
+          <button type="button" data-variant="action" (click)="claimMission()">
+            Rivendica vittoria
+          </button>
+        }
+      </aside>
+    }
 
     <!-- Barra Carte del Giocatore Locale -->
     @if (!gateway.myViewerPlayer().isAi && gateway.myViewerPlayer().cards.length > 0) {
@@ -346,7 +375,9 @@
 
   <!-- HUD INFERIORE -->
   <footer data-part="hud-bottom">
-    @if (!gateway.canActNow() && gameState().phase !== 'GAME_OVER') {
+    @if (gameState().auction) {
+      <app-election-auction />
+    } @else if (!gateway.canActNow() && gameState().phase !== 'GAME_OVER') {
       <div data-part="phase-panel">
         <h3>
           {{ activePlayer().isAi ? '🤖' : '🌐' }}
@@ -363,6 +394,66 @@
         }
       </div>
     } @else {
+      <!-- ================= 0. PREPARAZIONE (SPEC 4.1) ================= -->
+      @switch (gameState().phase) {
+        @case ('SETUP_ALLOCATION') {
+          <div data-part="phase-panel">
+            <h3>
+              <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
+              {{ activePlayer().name }} — scegli un territorio libero
+            </h3>
+          </div>
+        }
+        @case ('SETUP_CAPITAL') {
+          <div data-part="phase-panel">
+            <h3>
+              <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
+              {{ activePlayer().name }} — scegli in segreto la tua capitale tra i tuoi territori
+            </h3>
+          </div>
+        }
+        @case ('SETUP_DEPLOYMENT') {
+          <div data-part="phase-panel">
+            <div data-part="panel-main">
+              <h3>
+                <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
+                {{ activePlayer().name }} — armate iniziali da schierare:
+                <span data-part="highlight-number">{{
+                  activePlayer().reinforcementsAvailable
+                }}</span>
+              </h3>
+              <p data-part="formula-hint">
+                Clicca un tuo territorio e piazza quante armate vuoi: nessun limite per territorio.
+              </p>
+            </div>
+            @if (sourceNode(); as node) {
+              <div data-part="action-buttons">
+                <div data-part="slider-group">
+                  <input
+                    type="range"
+                    [min]="1"
+                    [max]="activePlayer().reinforcementsAvailable"
+                    [ngModel]="setupDeployAmount()"
+                    (ngModelChange)="setSetupDeployAmount($event)"
+                  />
+                  <input
+                    type="number"
+                    data-part="num-input"
+                    [min]="1"
+                    [max]="activePlayer().reinforcementsAvailable"
+                    [ngModel]="setupDeployAmount()"
+                    (ngModelChange)="setSetupDeployAmount($event)"
+                  />
+                  <button type="button" data-variant="combat" (click)="confirmSetupDeploy()">
+                    ➕ Piazza +{{ setupDeployAmount() }} su {{ node.name }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      }
+
       <!-- ================= 1. FASE RINFORZI (DEPLOY) ================= -->
       @if (gameState().phase === 'DEPLOY') {
         <div data-part="phase-panel">
@@ -616,7 +707,12 @@
       <!-- ================= 5. GAME OVER ================= -->
       @if (gameState().phase === 'GAME_OVER') {
         <div data-part="phase-panel">
-          <h3>🏆 VITTORIA TOTALE! Il mondo è stato conquistato!</h3>
+          <h3>
+            🏆 VITTORIA!
+            @if (gameState().winnerId; as winnerId) {
+              {{ getPlayerName(winnerId) }} vince — {{ victoryLabel() }}
+            }
+          </h3>
           <button type="button" data-variant="blitz" (click)="restartGame(gameState().mapVariant)">
             Gioca una Nuova Partita
           </button>

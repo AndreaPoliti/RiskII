@@ -1,0 +1,60 @@
+@if (auction(); as lot) {
+  <section aria-labelledby="auction-title">
+    <header data-part="auction-header">
+      <h3 id="auction-title">🗳️ Elezione: asta pubblica dei territori</h3>
+      <span data-part="lots-left">Lotti rimasti: {{ lot.queue.length + 1 }}</span>
+    </header>
+
+    <p data-part="lot" [attr.data-territory]="lot.currentTerritoryId">
+      In vendita: <strong>{{ lotName() }}</strong> &bull; Offerta:
+      <strong>{{ lot.highBid }}</strong>
+      @if (highBidder(); as bidder) {
+        di <span data-part="dot" [attr.data-player]="bidder.id"></span>
+        <strong>{{ bidder.name }}</strong>
+      } @else {
+        (nessuna offerta)
+      }
+    </p>
+
+    @if (gateway.auctionCountdown(); as seconds) {
+      <p data-part="countdown" role="timer" aria-live="assertive">
+        Aggiudicazione tra {{ seconds }}...
+      </p>
+    }
+
+    <ul data-part="bidders">
+      @for (player of localBidders(); track player.id) {
+        <li data-part="bidder" [attr.data-player]="player.id">
+          <span data-part="dot" [attr.data-player]="player.id"></span>
+          <strong>{{ player.name }}</strong>
+          <span data-part="budget">{{ budgetOf(player.id) }} punti</span>
+          <button
+            type="button"
+            data-raise="5"
+            [disabled]="!canRaise(player.id, 5)"
+            (click)="raise(player.id, 5)"
+          >
+            +5
+          </button>
+          <button
+            type="button"
+            data-raise="10"
+            [disabled]="!canRaise(player.id, 10)"
+            (click)="raise(player.id, 10)"
+          >
+            +10
+          </button>
+        </li>
+      }
+    </ul>
+
+    <ul data-part="budgets" aria-label="Punti rimasti">
+      @for (player of players(); track player.id) {
+        <li [attr.data-player]="player.id">
+          <span data-part="dot" [attr.data-player]="player.id"></span>
+          {{ player.name }}: {{ budgetOf(player.id) }}
+        </li>
+      }
+    </ul>
+  </section>
+}

@@ -43,3 +43,36 @@ describe('GameLobbyComponent', () => {
     expect(pressed.length).toBe(1);
   });
 });
+
+describe('GameLobbyComponent settings', () => {
+  beforeEach(async () => {
+    window.matchMedia ??= () => ({ matches: false }) as MediaQueryList;
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [GameLobbyComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
+    }).compileComponents();
+  });
+
+  it('edits the game settings', async () => {
+    const fixture = TestBed.createComponent(GameLobbyComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const select = element.querySelector<HTMLSelectElement>('select[name="victoryCondition"]')!;
+
+    select.value = 'MISSION';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.gateway.lobbySettings().victoryCondition).toBe('MISSION');
+    expect(element.querySelectorAll('[data-part="settings"] select').length).toBe(4);
+  });
+
+  it('accepts up to 8 seats', async () => {
+    const fixture = TestBed.createComponent(GameLobbyComponent);
+    await fixture.whenStable();
+    for (let i = 0; i < 6; i++) fixture.componentInstance.addPlayerSlot(true);
+
+    expect(fixture.componentInstance.gateway.lobbySlots().length).toBe(8);
+  });
+});

@@ -115,14 +115,66 @@
           </div>
         </div>
 
+        <fieldset data-part="settings" [disabled]="gateway.networkMode() === 'GUEST'">
+          <legend data-part="field-label">Regole della partita:</legend>
+          <label>
+            Assegnazione territori
+            <select
+              name="territoryAllocation"
+              [ngModel]="gateway.lobbySettings().territoryAllocation"
+              (ngModelChange)="setSetting('territoryAllocation', $event)"
+            >
+              @for (option of settingOptions.territoryAllocation; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Schieramento iniziale
+            <select
+              name="initialDeployment"
+              [ngModel]="gateway.lobbySettings().initialDeployment"
+              (ngModelChange)="setSetting('initialDeployment', $event)"
+            >
+              @for (option of settingOptions.initialDeployment; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Valore dei tris
+            <select
+              name="cardTradeMode"
+              [ngModel]="gateway.lobbySettings().cardTradeMode"
+              (ngModelChange)="setSetting('cardTradeMode', $event)"
+            >
+              @for (option of settingOptions.cardTradeMode; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Obiettivo di vittoria
+            <select
+              name="victoryCondition"
+              [ngModel]="gateway.lobbySettings().victoryCondition"
+              (ngModelChange)="setSetting('victoryCondition', $event)"
+            >
+              @for (option of settingOptions.victoryCondition; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+        </fieldset>
+
         <div data-part="players-header">
-          <span>Slot Giocatori ({{ gateway.lobbySlots().length }}/6)</span>
+          <span>Slot Giocatori ({{ gateway.lobbySlots().length }}/{{ maxPlayers }})</span>
           @if (gateway.networkMode() !== 'GUEST') {
             <div data-part="slot-actions">
               <button
                 type="button"
                 data-part="btn-sm"
-                [disabled]="gateway.lobbySlots().length >= 6"
+                [disabled]="gateway.lobbySlots().length >= maxPlayers"
                 (click)="addPlayerSlot(false)"
               >
                 + Umano
@@ -130,7 +182,7 @@
               <button
                 type="button"
                 data-part="btn-sm"
-                [disabled]="gateway.lobbySlots().length >= 6"
+                [disabled]="gateway.lobbySlots().length >= maxPlayers"
                 (click)="addPlayerSlot(true)"
               >
                 + Generale IA
