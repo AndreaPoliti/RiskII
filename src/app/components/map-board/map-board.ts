@@ -21,7 +21,7 @@ interface EdgeLine {
 @Component({
   imports: [CommonModule, FormsModule],
   selector: 'app-map-board',
-  styleUrl: './map-board.scss',
+  styleUrls: ['./map-board.scss', './map-board-combat.scss'],
   templateUrl: './map-board.html',
 })
 export class MapBoardComponent {
@@ -85,18 +85,15 @@ export class MapBoardComponent {
 
   constructor() {
     // Sincronizza automaticamente l'origine della fortificazione se è già stata vincolata nel turno
-    effect(
-      () => {
-        const s = this.gameState();
-        if (s.phase === 'FORTIFY' && s.fortifySourceId) {
-          this.sourceId.set(s.fortifySourceId);
-        }
-        if (s.phase === 'OCCUPY' && s.pendingOccupation) {
-          this.occupyAmount.set(s.pendingOccupation.maxArmies);
-        }
-      },
-      { allowSignalWrites: true },
-    );
+    effect(() => {
+      const s = this.gameState();
+      if (s.phase === 'FORTIFY' && s.fortifySourceId) {
+        this.sourceId.set(s.fortifySourceId);
+      }
+      if (s.phase === 'OCCUPY' && s.pendingOccupation) {
+        this.occupyAmount.set(s.pendingOccupation.maxArmies);
+      }
+    });
   }
 
   readonly edges = computed<EdgeLine[]>(() => {

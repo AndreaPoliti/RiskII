@@ -91,6 +91,14 @@ export class GameLobbyComponent {
     this.gateway.broadcastLobbyFromHost();
   }
 
+  /** Replaces the slot list so the color stylesheet sees the new color. */
+  setSlotColor(index: number, color: string): void {
+    this.gateway.lobbySlots.update((slots) =>
+      slots.map((slot, idx) => (idx === index ? { ...slot, color } : slot)),
+    );
+    this.gateway.broadcastLobbyFromHost();
+  }
+
   onHostLobbyEdited(): void {
     this.gateway.broadcastLobbyFromHost();
   }

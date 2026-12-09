@@ -3,6 +3,7 @@ import { MapBoardComponent } from './components/map-board/map-board';
 import { GameLobbyComponent } from './components/game-lobby/game-lobby.component';
 import { HotSeatHandoffComponent } from './components/hot-seat-handoff/hot-seat-handoff.component';
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
+import { PlayerColorSheetService } from '@services/ui/player-color-sheet.service';
 
 @Component({
   imports: [MapBoardComponent, GameLobbyComponent, HotSeatHandoffComponent],
@@ -12,4 +13,9 @@ import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 })
 export class App {
   readonly gateway = inject(LocalSessionGateway);
+
+  constructor() {
+    // Created once here so player colors reach CSS for the whole app.
+    inject(PlayerColorSheetService);
+  }
 }

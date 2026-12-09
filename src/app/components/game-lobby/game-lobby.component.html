@@ -1,56 +1,63 @@
-<div class="lobby-backdrop">
-  <div class="lobby-modal">
+<div data-part="backdrop">
+  <div data-part="modal">
     <!-- HEADER -->
-    <header class="lobby-header">
-      <div class="header-left">
-        <span class="brand-badge">RISIK II</span>
+    <header data-part="lobby-header">
+      <div data-part="header-group">
+        <span data-part="brand-badge">RISIK II</span>
         <h2>Comando Strategico — LobbyLocale & P2P Online</h2>
       </div>
-      <div class="header-right">
-        <span class="net-pill" [attr.data-mode]="gateway.networkMode()">
+      <div data-part="header-group">
+        <span data-part="net-pill" [attr.data-mode]="gateway.networkMode()">
           {{ gateway.connectionStatus() }}
         </span>
         @if (pwa.canInstall()) {
-          <button class="btn-host" (click)="pwa.installPwa()">💻 Installa App su PC</button>
+          <button type="button" data-part="btn-host" (click)="pwa.installPwa()">
+            💻 Installa App su PC
+          </button>
         }
-        <span class="net-pill">
+        <span data-part="net-pill">
           {{ pwa.isOnline() ? '🌐 Rete Attiva' : '✈️ Modalità Offline Pronta' }}
         </span>
-        <button class="btn-resume" (click)="gateway.resumeCurrentGame()">
+        <button type="button" data-part="btn-resume" (click)="gateway.resumeCurrentGame()">
           Torna alla Mappa &times;
         </button>
       </div>
     </header>
 
     <!-- BARRA MULTIPLAYER P2P (WebRTC) -->
-    <section class="p2p-bar">
+    <section data-part="p2p-bar">
       @if (gateway.networkMode() === 'OFFLINE') {
-        <div class="p2p-controls">
-          <div class="p2p-group">
-            <span class="p2p-label">Il tuo Nome:</span>
+        <div data-part="p2p-controls">
+          <div data-part="p2p-group">
+            <span data-part="p2p-label">Il tuo Nome:</span>
             <input
               type="text"
               [(ngModel)]="myPlayerName"
-              class="p2p-input"
+              data-part="p2p-input"
               placeholder="Es. Andrea"
             />
-            <button type="button" class="btn-host" (click)="gateway.hostOnlineRoom(myPlayerName)">
+            <button
+              type="button"
+              data-part="btn-host"
+              (click)="gateway.hostOnlineRoom(myPlayerName)"
+            >
               📡 Crea Stanza Online (Host)
             </button>
           </div>
 
-          <div class="p2p-divider">oppure</div>
+          <div data-part="p2p-divider">oppure</div>
 
-          <div class="p2p-group">
+          <div data-part="p2p-group">
             <input
               type="text"
               [(ngModel)]="joinCodeInput"
-              class="p2p-input code-input"
+              data-part="p2p-input"
+              data-variant="code"
               placeholder="Codice (es. RSK-4821)"
             />
             <button
               type="button"
-              class="btn-join"
+              data-part="btn-join"
               (click)="gateway.joinOnlineRoom(joinCodeInput, myPlayerName)"
             >
               🔗 Entra nella Stanza (Guest)
@@ -58,49 +65,49 @@
           </div>
         </div>
       } @else {
-        <div class="p2p-active-bar">
+        <div data-part="p2p-active-bar">
           <div>
             <strong>Codice Stanza P2P:</strong>
-            <span class="room-code-badge">{{ gateway.roomCode() }}</span>
-            <span class="p2p-hint">
+            <span data-part="room-code-badge">{{ gateway.roomCode() }}</span>
+            <span data-part="p2p-hint">
               Condividi questo codice con i tuoi amici. Il tuo slot assegnato è:
               <strong>{{ gateway.localPlayerId() ?? 'In attesa...' }}</strong>
             </span>
           </div>
-          <button type="button" class="btn-disconnect" (click)="gateway.disconnectNetwork()">
+          <button type="button" data-part="btn-disconnect" (click)="gateway.disconnectNetwork()">
             Disconnetti P2P (Torna Offline)
           </button>
         </div>
       }
     </section>
 
-    <div class="lobby-grid">
+    <div data-part="lobby-columns">
       <!-- COLONNA SINISTRA: CONFIGURA PARTITA & SLOT GIOCATORI -->
-      <section class="lobby-card">
+      <section data-part="lobby-card" data-column="setup">
         <h3>
           ⚔️ Configurazione Partita
           @if (gateway.networkMode() === 'GUEST') {
-            <span class="guest-lock-tag">(Controllata dall'Host)</span>
+            <span data-part="guest-lock-tag">(Controllata dall'Host)</span>
           }
         </h3>
 
-        <div class="field-group">
-          <label>Variante Mappa:</label>
-          <div class="variant-buttons">
+        <div data-part="field-group">
+          <span data-part="field-label">Variante Mappa:</span>
+          <div data-part="variant-buttons">
             <button
               type="button"
-              class="btn-option"
+              data-part="variant-option"
               [disabled]="gateway.networkMode() === 'GUEST'"
-              [class.active]="gateway.lobbyMapVariant() === 'RISK_II_48'"
+              [attr.aria-pressed]="gateway.lobbyMapVariant() === 'RISK_II_48'"
               (click)="setVariant('RISK_II_48')"
             >
               🌍 Risk II Estesa (48 Territori + Rotte Marittime)
             </button>
             <button
               type="button"
-              class="btn-option"
+              data-part="variant-option"
               [disabled]="gateway.networkMode() === 'GUEST'"
-              [class.active]="gateway.lobbyMapVariant() === 'CLASSIC_42'"
+              [attr.aria-pressed]="gateway.lobbyMapVariant() === 'CLASSIC_42'"
               (click)="setVariant('CLASSIC_42')"
             >
               🗺️ Classica (42 Territori)
@@ -108,13 +115,13 @@
           </div>
         </div>
 
-        <div class="players-header">
+        <div data-part="players-header">
           <span>Slot Giocatori ({{ gateway.lobbySlots().length }}/6)</span>
           @if (gateway.networkMode() !== 'GUEST') {
-            <div class="slot-actions">
+            <div data-part="slot-actions">
               <button
                 type="button"
-                class="btn-sm"
+                data-part="btn-sm"
                 [disabled]="gateway.lobbySlots().length >= 6"
                 (click)="addPlayerSlot(false)"
               >
@@ -122,7 +129,7 @@
               </button>
               <button
                 type="button"
-                class="btn-sm"
+                data-part="btn-sm"
                 [disabled]="gateway.lobbySlots().length >= 6"
                 (click)="addPlayerSlot(true)"
               >
@@ -132,21 +139,24 @@
           }
         </div>
 
-        <div class="slots-list">
+        <ul data-part="slots-list">
           @for (slot of gateway.lobbySlots(); track slot.id; let i = $index) {
-            <div
-              class="slot-row"
-              [class.is-my-slot]="
+            <li
+              data-part="slot-row"
+              [attr.data-slot]="slot.id"
+              [attr.data-mine]="
                 gateway.localPlayerId() === slot.id && gateway.networkMode() !== 'OFFLINE'
+                  ? ''
+                  : null
               "
-              [style.border-left-color]="slot.color"
             >
               <input
                 type="color"
-                [(ngModel)]="slot.color"
-                (ngModelChange)="onHostLobbyEdited()"
+                [ngModel]="slot.color"
+                (ngModelChange)="setSlotColor(i, $event)"
                 [disabled]="gateway.networkMode() === 'GUEST'"
-                class="color-picker"
+                data-part="color-picker"
+                aria-label="Colore"
               />
 
               <input
@@ -154,11 +164,13 @@
                 [(ngModel)]="slot.name"
                 (ngModelChange)="onHostLobbyEdited()"
                 [disabled]="gateway.networkMode() === 'GUEST'"
-                class="name-input"
+                data-part="name-input"
+                aria-label="Nome"
               />
 
               <select
-                class="type-select"
+                data-part="type-select"
+                aria-label="Tipo"
                 [disabled]="gateway.networkMode() === 'GUEST'"
                 [ngModel]="slot.isAi ? slot.aiGeneralId : 'HUMAN'"
                 (ngModelChange)="onSlotTypeChange(slot, $event)"
@@ -172,8 +184,8 @@
               <!-- Stato Connessione Online dello Slot -->
               @if (gateway.networkMode() !== 'OFFLINE' && !slot.isAi) {
                 <span
-                  class="online-dot"
-                  [class.connected]="slot.isOnlineConnected"
+                  data-part="online-dot"
+                  [attr.data-connected]="slot.isOnlineConnected ? '' : null"
                   [title]="slot.isOnlineConnected ? 'Connesso via P2P' : 'Slot Umano Libero'"
                 >
                   {{ slot.isOnlineConnected ? '🟢' : '⚪' }}
@@ -188,7 +200,7 @@
               ) {
                 <button
                   type="button"
-                  class="btn-claim"
+                  data-part="btn-claim"
                   (click)="gateway.claimLobbySlot(slot.id, myPlayerName)"
                 >
                   Prendi Posto
@@ -198,89 +210,92 @@
               @if (gateway.networkMode() !== 'GUEST') {
                 <button
                   type="button"
-                  class="btn-remove"
+                  data-part="btn-remove"
+                  aria-label="Rimuovi slot"
                   [disabled]="gateway.lobbySlots().length <= 2"
                   (click)="removePlayerSlot(i)"
                 >
                   🗑
                 </button>
               }
-            </div>
+            </li>
           }
-        </div>
+        </ul>
 
         @if (gateway.networkMode() !== 'GUEST') {
-          <button type="button" class="btn-start-game" (click)="startConfiguredGame()">
+          <button type="button" data-part="btn-start-game" (click)="startConfiguredGame()">
             🚀 Avvia Nuova Partita {{ gateway.networkMode() === 'HOST' ? 'Online per Tutti' : '' }}
           </button>
         } @else {
-          <div class="guest-waiting-box">
+          <p data-part="guest-waiting-box">
             ⏳ In attesa che l'Host avvii la nuova partita o carichi un salvataggio...
-          </div>
+          </p>
         }
       </section>
 
       <!-- COLONNA DESTRA: SALVATAGGI INDEXEDDB (GESTITI DALL'HOST O IN LOCALE) -->
-      <section class="lobby-card">
+      <section data-part="lobby-card" data-column="saves">
         <h3>💾 Partite Salvate (IndexedDB)</h3>
 
         @if (gateway.networkMode() !== 'GUEST') {
-          <div class="save-current-box">
+          <div data-part="save-current-box">
             <input
               type="text"
               [(ngModel)]="manualSaveTitle"
               placeholder="Nome salvataggio (es. Campagna Amici)..."
-              class="save-input"
+              data-part="save-input"
+              aria-label="Nome salvataggio"
             />
-            <button type="button" class="btn-save-manual" (click)="saveCurrent()">
+            <button type="button" data-part="btn-save-manual" (click)="saveCurrent()">
               Salva Attuale
             </button>
           </div>
 
-          <div class="saves-list">
+          <ul data-part="saves-list">
             @if (gateway.savedGames().length === 0) {
-              <div class="empty-saves">Nessun salvataggio presente su questo dispositivo.</div>
+              <li data-part="empty-saves">Nessun salvataggio presente su questo dispositivo.</li>
             }
 
             @for (save of gateway.savedGames(); track save.id) {
-              <div class="save-item" [class.is-autosave]="save.id === 'autosave'">
-                <div class="save-meta">
-                  <div class="save-title-row">
+              <li data-part="save-item" [attr.data-autosave]="save.id === 'autosave' ? '' : null">
+                <div data-part="save-meta">
+                  <div data-part="save-title-row">
                     <strong>{{ save.title }}</strong>
                     @if (save.id === 'autosave') {
-                      <span class="autosave-tag">AUTO</span>
+                      <span data-part="autosave-tag">AUTO</span>
                     }
                   </div>
-                  <span class="save-details">
+                  <span data-part="save-details">
                     Turno #{{ save.turnNumber }} &bull;
                     {{ save.mapVariant === 'RISK_II_48' ? '48 Terr.' : '42 Terr.' }} &bull; Tocca a:
                     <strong>{{ save.activePlayerName }}</strong>
                   </span>
-                  <span class="save-date">
+                  <time data-part="save-date">
                     {{ save.updatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}
-                  </span>
+                  </time>
                 </div>
 
-                <div class="save-buttons">
-                  <button type="button" class="btn-load" (click)="gateway.loadSavedGame(save)">
+                <div data-part="save-buttons">
+                  <button type="button" data-part="btn-load" (click)="gateway.loadSavedGame(save)">
                     ▶ Carica {{ gateway.networkMode() === 'HOST' ? 'in Stanza' : '' }}
                   </button>
                   <button
                     type="button"
-                    class="btn-delete"
+                    data-part="btn-delete"
+                    aria-label="Elimina salvataggio"
                     (click)="gateway.deleteSavedGame(save.id)"
                   >
                     🗑
                   </button>
                 </div>
-              </div>
+              </li>
             }
-          </div>
+          </ul>
         } @else {
-          <div class="empty-saves">
+          <p data-part="empty-saves">
             I salvataggi sono gestiti dal database IndexedDB dell'Host.<br /><br />
             Quando l'Host carica una partita salvata, la tua mappa si sincronizzerà automaticamente!
-          </div>
+          </p>
         }
       </section>
     </div>

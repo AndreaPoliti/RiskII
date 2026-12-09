@@ -33,9 +33,9 @@ WS4 runs first, so later workstreams have a working test runner.
 
 ## WS5 UI conformance
 
-- [ ] WS5-T1 Replace CSS classes with `data-part` and `data-*` attribute selectors.
-- [ ] WS5-T2 Replace `[style.*]` bindings with data attributes or CSS custom properties.
-- [ ] WS5-T3 Remove the deprecated `allowSignalWrites` option and set `lang="it"` in `index.html`.
+- [x] WS5-T1 Replace CSS classes with `data-part` and `data-*` attribute selectors. Angular Forms `ng-*` status classes stay: the framework adds them.
+- [x] WS5-T2 Replace `[style.*]` bindings with data attributes or CSS custom properties. Player colors reach CSS as `--player-color` through `PlayerColorSheetService`, a constructable stylesheet keyed by `data-player` and `data-slot`.
+- [x] WS5-T3 Remove the deprecated `allowSignalWrites` option and set `lang="it"` in `index.html`.
 
 ## WS6 SPEC roadmap
 
