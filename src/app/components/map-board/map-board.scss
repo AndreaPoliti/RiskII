@@ -341,7 +341,9 @@ button {
   font-weight: 900;
 }
 
-[data-part='formula-hint'] {
+/* Hint lines under a phase title; setup-step marks the 3-army setup step */
+[data-part='formula-hint'],
+[data-part='setup-step'] {
   margin: 0;
   font-size: 0.8rem;
   color: #94a3b8;

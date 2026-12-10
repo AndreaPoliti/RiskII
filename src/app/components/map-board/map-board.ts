@@ -6,7 +6,10 @@ import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.hel
 import { MapVariant, TerritoryId, TerritoryNode } from '@engine/map/map.models';
 import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
 import { MissionCard, VictoryCondition } from '@engine/models/game.models';
-import { getTerritoryDeployQuota } from '@engine/rules/reinforcements.helper';
+import {
+  getTerritoryDeployQuota,
+  TerritoryDeployQuotaInfo,
+} from '@engine/rules/reinforcements.helper';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
 
@@ -28,6 +31,9 @@ interface EdgeLine {
   isHighlighted: boolean;
 }
 
+
+/** Armies per step under ROUND_ROBIN_3 (D4). */
+const ROUND_ROBIN_STEP = 3;
 @Component({
   imports: [CommonModule, FormsModule, ElectionAuctionComponent],
   selector: 'app-map-board',
@@ -63,13 +69,6 @@ export class MapBoardComponent {
     () => Object.values(this.gameState().missions ?? {})[0] ?? null,
   );
 
-  readonly canClaimMission = computed(
-    () =>
-      this.gateway.canActNow() &&
-      this.gameState().settings.victoryCondition === 'MISSION' &&
-      ['DEPLOY', 'ATTACK', 'FORTIFY'].includes(this.gameState().phase),
-  );
-
   readonly victoryLabel = computed(
     () => VICTORY_LABELS[this.gameState().settings.victoryCondition],
   );
@@ -83,13 +82,13 @@ export class MapBoardComponent {
   /** Armies of the next trade; FIXED_SET values the set the active player holds. */
   readonly nextTradeBonus = computed(() => {
     const s = this.gameState();
-    const set = findValidCardSetInHand(this.activePlayer().cards);
+    const set = findValidCardSetInHand(this.activePlayer().cards, s.settings.cardTradeMode);
     return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
   });
 
   readonly availableCardSet = computed(() => {
     const p = this.activePlayer();
-    const set = findValidCardSetInHand(p.cards);
+    const set = findValidCardSetInHand(p.cards, this.gameState().settings.cardTradeMode);
     if (!set) return null;
     return [set[0].id, set[1].id, set[2].id] as [string, string, string];
   });
@@ -105,6 +104,27 @@ export class MapBoardComponent {
   });
 
   /** Quota rinforzi (1 + confinanti amici) per il territorio selezionato in DEPLOY */
+  /** Whether the 1 + friendly neighbors cap applies to DEPLOY (D3). */
+  readonly isDeployCapped = computed(
+    () => this.gameState().settings.deployCap === 'FRIENDLY_NEIGHBORS',
+  );
+
+  /** Whether the setup places 3 armies at a time (D4). */
+  readonly isRoundRobinSetup = computed(
+    () => this.gameState().settings.initialDeployment === 'ROUND_ROBIN_3',
+  );
+
+  /** Armies the active player may still place in this setup command. */
+  readonly setupStepLeft = computed(() => {
+    const pool = this.activePlayer().reinforcementsAvailable;
+
+    if (!this.isRoundRobinSetup()) {
+      return pool;
+    }
+
+    return Math.min(ROUND_ROBIN_STEP - this.gameState().setupPlacedThisTurn, pool);
+  });
+
   readonly selectedDeployQuota = computed(() => {
     const id = this.sourceId();
     if (!id || this.gameState().phase !== 'DEPLOY') return null;
@@ -275,12 +295,12 @@ export class MapBoardComponent {
       this.gateway.dispatch({ type: 'CHOOSE_CAPITAL', playerId, territoryId });
     } else if (state.phase === 'SETUP_DEPLOYMENT' && ownerId === playerId) {
       this.sourceId.set(territoryId);
-      this.setupDeployAmount.set(this.activePlayer().reinforcementsAvailable);
+      this.setupDeployAmount.set(this.setupStepLeft());
     }
   }
 
   setSetupDeployAmount(val: number): void {
-    const max = this.activePlayer().reinforcementsAvailable;
+    const max = this.setupStepLeft();
     this.setupDeployAmount.set(Math.max(1, Math.min(Math.floor(Number(val) || 1), max)));
   }
 
@@ -291,15 +311,21 @@ export class MapBoardComponent {
       return;
     }
 
+    const playerId = this.activePlayer().id;
     const res = this.gateway.dispatch({
       type: 'DEPLOY_ARMIES',
-      playerId: this.activePlayer().id,
+      playerId,
       territoryId,
       armies: this.setupDeployAmount(),
     });
 
-    if (res.state.phase === 'SETUP_DEPLOYMENT' && this.activePlayer().reinforcementsAvailable > 0) {
-      this.setupDeployAmount.set(this.activePlayer().reinforcementsAvailable);
+    // Under ROUND_ROBIN_3 each step hands the turn on: keep the selection only for the same player.
+    if (
+      res.state.phase === 'SETUP_DEPLOYMENT' &&
+      this.activePlayer().id === playerId &&
+      this.setupStepLeft() > 0
+    ) {
+      this.setupDeployAmount.set(this.setupStepLeft());
     } else {
       this.clearSelection();
     }
@@ -311,10 +337,6 @@ export class MapBoardComponent {
     const all = { ...(s.capitals ?? {}), ...(s.pendingCapitals ?? {}) };
 
     return Object.keys(all).find((playerId) => all[playerId] === territoryId) ?? null;
-  }
-
-  claimMission(): void {
-    this.gateway.dispatch({ type: 'CLAIM_MISSION_VICTORY', playerId: this.activePlayer().id });
   }
 
   missionText(mission: MissionCard): string {
@@ -348,9 +370,23 @@ export class MapBoardComponent {
 
   // ================= METODI DEPLOY =================
 
-  getQuotaForTerritory(territoryId: TerritoryId) {
+  /** The DEPLOY quota of a territory; without the cap the whole pool fits anywhere (D3). */
+  getQuotaForTerritory(territoryId: TerritoryId): TerritoryDeployQuotaInfo {
     const s = this.gameState();
     const p = this.activePlayer();
+
+    if (!this.isDeployCapped()) {
+      const alreadyDeployed = s.deployedThisTurn?.[territoryId] ?? 0;
+
+      return {
+        friendlyNeighborsCount: 0,
+        maxPerTurn: alreadyDeployed + p.reinforcementsAvailable,
+        alreadyDeployed,
+        remainingAllowed: p.reinforcementsAvailable,
+        isCapBypassed: true,
+      };
+    }
+
     return getTerritoryDeployQuota(
       this.graph(),
       s.territories,

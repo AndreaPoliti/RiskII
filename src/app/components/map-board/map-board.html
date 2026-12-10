@@ -110,7 +110,9 @@
 
             <!-- Badge Quota Rinforzi piazzati nel turno corrente (Fase DEPLOY) -->
             @if (
-              gameState().phase === 'DEPLOY' && getTerritoryOwnerId(t.id) === activePlayer().id
+              isDeployCapped() &&
+              gameState().phase === 'DEPLOY' &&
+              getTerritoryOwnerId(t.id) === activePlayer().id
             ) {
               @let q = getQuotaForTerritory(t.id);
               <g transform="translate(18, -18)">
@@ -155,11 +157,6 @@
       <aside data-part="mission" aria-label="Missione segreta">
         <span data-part="tray-title">🎯 Missione</span>
         <p>{{ missionText(mission) }}</p>
-        @if (canClaimMission()) {
-          <button type="button" data-variant="action" (click)="claimMission()">
-            Rivendica vittoria
-          </button>
-        }
       </aside>
     }
 
@@ -422,9 +419,16 @@
                   activePlayer().reinforcementsAvailable
                 }}</span>
               </h3>
-              <p data-part="formula-hint">
-                Clicca un tuo territorio e piazza quante armate vuoi: nessun limite per territorio.
-              </p>
+              @if (isRoundRobinSetup()) {
+                <p data-part="setup-step">
+                  Si piazzano 3 armate per volta, a turno: ancora
+                  <strong>{{ setupStepLeft() }}</strong> in questo giro.
+                </p>
+              } @else {
+                <p data-part="formula-hint">
+                  Clicca un tuo territorio e piazza quante armate vuoi: nessun limite per territorio.
+                </p>
+              }
             </div>
             @if (sourceNode(); as node) {
               <div data-part="action-buttons">
@@ -432,7 +436,7 @@
                   <input
                     type="range"
                     [min]="1"
-                    [max]="activePlayer().reinforcementsAvailable"
+                    [max]="setupStepLeft()"
                     [ngModel]="setupDeployAmount()"
                     (ngModelChange)="setSetupDeployAmount($event)"
                   />
@@ -440,7 +444,7 @@
                     type="number"
                     data-part="num-input"
                     [min]="1"
-                    [max]="activePlayer().reinforcementsAvailable"
+                    [max]="setupStepLeft()"
                     [ngModel]="setupDeployAmount()"
                     (ngModelChange)="setSetupDeployAmount($event)"
                   />
@@ -463,7 +467,12 @@
               {{ activePlayer().name }} — Rinforzi da schierare:
               <span data-part="highlight-number">{{ activePlayer().reinforcementsAvailable }}</span>
             </h3>
-            @if (selectedDeployQuota(); as q) {
+            @if (!isDeployCapped()) {
+              <p data-part="formula-hint">
+                Clicca su un tuo territorio e piazza quante armate vuoi: nessun limite per
+                territorio.
+              </p>
+            } @else if (selectedDeployQuota(); as q) {
               <p data-part="formula-hint">
                 📍 <strong>{{ sourceNode()!.name }}</strong
                 >: Limite turno <strong>max {{ q.maxPerTurn }}</strong> (1 +
@@ -481,7 +490,13 @@
 
           <div data-part="action-buttons">
             @if (availableCardSet(); as cardSet) {
-              <button type="button" data-variant="blitz" (click)="tradeCards(cardSet)">
+              <button
+                type="button"
+                data-part="trade-set"
+                data-variant="blitz"
+                [disabled]="gameState().setTradedThisTurn"
+                (click)="tradeCards(cardSet)"
+              >
                 🃏 Gioca Tris (+{{ nextTradeBonus() }})
               </button>
             }

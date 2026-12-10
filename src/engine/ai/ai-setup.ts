@@ -2,6 +2,9 @@
 import { MapGraph, TerritoryId, TerritoryNode } from '@engine/map/map.models';
 import { GameCommand, PlayerViewState } from '@engine/models/game.models';
 
+/** Armies per step under ROUND_ROBIN_3 (D4). */
+const ROUND_ROBIN_STEP = 3;
+
 /** Share of a continent the player owns, from 0 to 1. */
 function continentShare(
   state: PlayerViewState,
@@ -74,11 +77,16 @@ export function computeSetupCommand(
     return enemyNeighbors(t) * 3 + continentShare(state, graph, t, playerId) * 10 + capitalBonus;
   });
 
+  const stepLeft =
+    state.settings.initialDeployment === 'ROUND_ROBIN_3'
+      ? ROUND_ROBIN_STEP - state.setupPlacedThisTurn
+      : player.reinforcementsAvailable;
+
   return {
     type: 'DEPLOY_ARMIES',
     playerId,
     territoryId: pick.id,
-    armies: player.reinforcementsAvailable,
+    armies: Math.min(stepLeft, player.reinforcementsAvailable),
   };
 }
 

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TerritoryId } from '@engine/map/map.models';
-import { DEFAULT_GAME_SETTINGS, GameSettings } from '@engine/models/game.models';
+import { DEFAULT_GAME_SETTINGS, FullGameState, GameSettings } from '@engine/models/game.models';
+import { RiskEngine } from '@engine/risk-engine';
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 import { GameStorageService } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
@@ -47,6 +48,8 @@ describe('MapBoardComponent', () => {
 });
 
 describe('MapBoardComponent setup and goals', () => {
+  const FIRST_PLAYER_P1_SEED = 5;
+
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
@@ -58,10 +61,17 @@ describe('MapBoardComponent setup and goals', () => {
   async function startWith(settings: Partial<GameSettings>) {
     const gateway = TestBed.inject(LocalSessionGateway);
     gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, ...settings });
+    // A fixed seed whose first player is p1, so the human acts first in every setup step.
+    const seedSpy = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      (array as Uint32Array)[0] = FIRST_PLAYER_P1_SEED;
+      return array;
+    });
     gateway.startNewGame('CLASSIC_42', [
       { id: 'p1', name: 'Uno', color: '#ef4444', isAi: false },
       { id: 'p2', name: 'Due', color: '#3b82f6', isAi: true, aiGeneralId: 'NAPOLEON' },
     ]);
+    seedSpy.mockRestore();
+    expect(gateway.state().firstPlayerIndex).toBe(0);
     const fixture = TestBed.createComponent(MapBoardComponent);
     await fixture.whenStable();
     return { gateway, fixture, element: fixture.nativeElement as HTMLElement };
@@ -92,5 +102,92 @@ describe('MapBoardComponent setup and goals', () => {
 
     const node = element.querySelector(`[data-part="territory-node"][data-territory="${own.id}"]`)!;
     expect(node.querySelector('[data-part="capital-mark"]')).not.toBeNull();
+  });
+});
+
+describe('MapBoardComponent rule options', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [MapBoardComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
+    }).compileComponents();
+  });
+
+  /** Loads a two-player CLASSIC_42 game where the human p1 is active, after the patch. */
+  async function renderGame(settings: Partial<GameSettings>, patch = (_: FullGameState) => {}) {
+    const fullState = RiskEngine.createNewGame({
+      mapVariant: 'CLASSIC_42',
+      players: [
+        { id: 'p1', name: 'Uno', color: '#ef4444', isAi: false },
+        { id: 'p2', name: 'Due', color: '#3b82f6', isAi: true, aiGeneralId: 'NAPOLEON' },
+      ],
+      seed: 5,
+      settings: { ...DEFAULT_GAME_SETTINGS, ...settings },
+    }).getFullState();
+    fullState.activePlayerIndex = 0;
+    patch(fullState);
+    const gateway = TestBed.inject(LocalSessionGateway);
+    gateway.loadSavedGame({
+      id: 'test',
+      title: 'test',
+      updatedAt: 0,
+      turnNumber: fullState.turnNumber,
+      mapVariant: fullState.mapVariant,
+      activePlayerName: 'Uno',
+      playersCount: 2,
+      fullState,
+    });
+    const fixture = TestBed.createComponent(MapBoardComponent);
+    await fixture.whenStable();
+
+    return { gateway, fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows the deployed/max badge under FRIENDLY_NEIGHBORS only', async () => {
+    const capped = await renderGame({ deployCap: 'FRIENDLY_NEIGHBORS' });
+    expect(capped.element.querySelectorAll('[data-part="quota-pill-text"]').length).toBeGreaterThan(0);
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [MapBoardComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
+    }).compileComponents();
+
+    const free = await renderGame({ deployCap: 'NONE' });
+    expect(free.element.querySelectorAll('[data-part="quota-pill-text"]').length).toBe(0);
+  });
+
+  it('disables the trade button once a set is traded this turn (D7)', async () => {
+    const { fixture, element } = await renderGame({}, (s) => {
+      s.phase = 'DEPLOY';
+      s.players[0].cards = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({
+        id,
+        territoryId: null,
+        symbol: 'CAVALRY' as const,
+      }));
+    });
+    const tradeButton = () => element.querySelector<HTMLButtonElement>('[data-part="trade-set"]')!;
+
+    expect(tradeButton().disabled).toBe(false);
+    tradeButton().click();
+    await fixture.whenStable();
+
+    expect(tradeButton().disabled).toBe(true);
+  });
+
+  it('shows the 3-army step in the setup panel under ROUND_ROBIN_3 (D4)', async () => {
+    const { fixture, element, gateway } = await renderGame({ initialDeployment: 'ROUND_ROBIN_3' });
+    expect(gateway.state().phase).toBe('SETUP_DEPLOYMENT');
+    expect(element.querySelector('[data-part="setup-step"]')?.textContent).toContain('3');
+
+    const own = Object.values(gateway.state().territories).find((t) => t.ownerId === 'p1')!;
+    element
+      .querySelector(`[data-part="territory-node"][data-territory="${own.id}"]`)!
+      .dispatchEvent(new MouseEvent('click'));
+    await fixture.whenStable();
+
+    const amount = element.querySelector<HTMLInputElement>('[data-part="num-input"]')!;
+    expect(amount.max).toBe('3');
   });
 });

@@ -40,46 +40,6 @@ export function areTerritoriesAdjacent(
 }
 
 /**
- * Calcola la dimensione dell'"Impero Connesso più grande" (Largest Connected Empire)
- * di un giocatore usando Breadth-First Search (BFS), necessario per la formula
- * dei rinforzi di Risk II: floor((totTerritori + maxImperoConnesso) / 3).
- */
-export function getLargestConnectedEmpireSize(
-  graph: MapGraph,
-  ownedTerritories: ReadonlySet<TerritoryId>,
-): number {
-  const visited = new Set<TerritoryId>();
-  let maxClusterSize = 0;
-
-  for (const startId of ownedTerritories) {
-    if (visited.has(startId) || !graph.territories[startId]) continue;
-
-    let currentClusterSize = 0;
-    const queue: TerritoryId[] = [startId];
-    visited.add(startId);
-
-    while (queue.length > 0) {
-      const currentId = queue.shift()!;
-      currentClusterSize++;
-
-      const neighbors = graph.territories[currentId]?.neighbors ?? [];
-      for (const neighborId of neighbors) {
-        if (ownedTerritories.has(neighborId) && !visited.has(neighborId)) {
-          visited.add(neighborId);
-          queue.push(neighborId);
-        }
-      }
-    }
-
-    if (currentClusterSize > maxClusterSize) {
-      maxClusterSize = currentClusterSize;
-    }
-  }
-
-  return maxClusterSize;
-}
-
-/**
  * Self-check di integrità del grafo: garantisce che se A confina con B,
  * anche B confina con A (nessun arco unidirezionale rotto).
  */

@@ -3,6 +3,7 @@ import { TerritoryId } from '@engine/map/map.models';
 import { FullGameState, MissionCard } from '@engine/models/game.models';
 import { RiskEngine } from '@engine/risk-engine';
 import {
+  findWinner,
   getDominationThreshold,
   getRequiredEnemyCapitals,
   hasCapitalVictory,
@@ -132,5 +133,63 @@ describe('isMissionAccomplished', () => {
       p1: { id: 'm', kind: 'ELIMINATE', targetPlayerId: 'p1', fallbackCount: 25 },
     };
     expect(isMissionAccomplished(state, graph, 'p1')).toBe(true);
+  });
+});
+
+describe('findWinner (D15)', () => {
+  it('finds a domination winner at the threshold only', () => {
+    const below = stateWith(24);
+    below.settings.victoryCondition = 'DOMINATION_60';
+    expect(findWinner(below, graph)).toBeNull();
+
+    const at = stateWith(25);
+    at.settings.victoryCondition = 'DOMINATION_60';
+    expect(findWinner(at, graph)).toBe('p1');
+  });
+
+  it('finds a capital winner', () => {
+    const state = stateWith(10);
+    state.settings.victoryCondition = 'CAPITAL';
+    state.capitals = { p1: ids[0], p2: ids[20] };
+    expect(findWinner(state, graph)).toBeNull();
+
+    state.territories[ids[20]].ownerId = 'p1';
+    expect(findWinner(state, graph)).toBe('p1');
+  });
+
+  it('finds a mission winner', () => {
+    const state = stateWith(18);
+    state.settings.victoryCondition = 'MISSION';
+    state.missions = {
+      p1: { id: 'm1', kind: 'TERRITORIES', count: 18, minArmies: 1 },
+      p2: { id: 'm2', kind: 'TERRITORIES', count: 30, minArmies: 1 },
+    };
+    expect(findWinner(state, graph)).toBe('p1');
+
+    state.territories[ids[0]].ownerId = 'p2';
+    expect(findWinner(state, graph)).toBeNull();
+  });
+
+  it('checks the active player first', () => {
+    const state = stateWith(21);
+    state.settings.victoryCondition = 'MISSION';
+    state.missions = {
+      p1: { id: 'm1', kind: 'TERRITORIES', count: 21, minArmies: 1 },
+      p2: { id: 'm2', kind: 'TERRITORIES', count: 21, minArmies: 1 },
+    };
+
+    state.activePlayerIndex = 1;
+    expect(findWinner(state, graph)).toBe('p2');
+
+    state.activePlayerIndex = 0;
+    expect(findWinner(state, graph)).toBe('p1');
+  });
+
+  it('skips eliminated players', () => {
+    const state = stateWith(25, 1, 3);
+    state.settings.victoryCondition = 'DOMINATION_60';
+    state.players[0].isEliminated = true;
+
+    expect(findWinner(state, graph)).toBeNull();
   });
 });

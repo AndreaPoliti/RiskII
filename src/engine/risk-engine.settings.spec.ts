@@ -1,3 +1,4 @@
+import { buildMapGraph } from './map/map-graph.helper';
 import { TerritoryId } from './map/map.models';
 import {
   DEFAULT_GAME_SETTINGS,
@@ -68,6 +69,15 @@ describe('GameSettings defaults', () => {
     expect(loaded.capitals).toEqual({});
     expect(loaded.missions).toEqual({});
   });
+
+  it('loads a save without deployCap with the friendly-neighbors cap', () => {
+    const state = newGame({}).getFullState();
+    const { deployCap: _dropped, ...olderSettings } = state.settings;
+    const older = { ...state, settings: olderSettings as GameSettings };
+
+    const loaded = new RiskEngine(older).getFullState();
+    expect(loaded.settings.deployCap).toBe('FRIENDLY_NEIGHBORS');
+  });
 });
 
 describe('players and starting armies', () => {
@@ -98,7 +108,75 @@ describe('cardTradeMode FIXED_SET', () => {
     expect(
       engine.dispatch({ type: 'TRADE_CARDS', playerId: 'p1', cardIds: ['a', 'b', 'c'] }).success,
     ).toBe(true);
-    expect(engine.getFullState().players[0].reinforcementsAvailable).toBe(6);
+    expect(engine.getFullState().players[0].reinforcementsAvailable).toBe(8);
+  });
+});
+
+describe('deployCap', () => {
+  it('lets the whole pool go on one territory with NONE', () => {
+    const engine = newGame({ deployCap: 'NONE' });
+    const state = engine.getFullState();
+    const [target] = ownedBy(state, 'p1');
+    const pool = state.players[0].reinforcementsAvailable;
+    const before = state.territories[target].armies;
+
+    const res = engine.dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: 'p1',
+      territoryId: target,
+      armies: pool,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.state.territories[target].armies).toBe(before + pool);
+    expect(res.state.phase).toBe('ATTACK');
+  });
+
+  it('caps one territory at 1 + friendly neighbors with FRIENDLY_NEIGHBORS', () => {
+    const engine = newGame({ deployCap: 'FRIENDLY_NEIGHBORS' });
+    const state = engine.getFullState();
+    const [target] = ownedBy(state, 'p1');
+    const pool = state.players[0].reinforcementsAvailable;
+    const before = state.territories[target].armies;
+    const friendly = buildMapGraph('CLASSIC_42').territories[target].neighbors.filter(
+      (id) => state.territories[id].ownerId === 'p1',
+    ).length;
+
+    const res = engine.dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: 'p1',
+      territoryId: target,
+      armies: pool,
+    });
+
+    expect(res.state.territories[target].armies - before).toBe(Math.min(pool, 1 + friendly));
+  });
+});
+
+describe('immediate domination victory (D15)', () => {
+  it('ends DOMINATION_80 right after the conquest that reaches the threshold', () => {
+    const graph = buildMapGraph('CLASSIC_42');
+    const state = newGame({ victoryCondition: 'DOMINATION_80' }).getFullState();
+    const all = graph.territoryList.map((t) => t.id);
+    const p1Owned = new Set(all.slice(0, 33));
+    for (const id of all) {
+      state.territories[id] = { id, ownerId: p1Owned.has(id) ? 'p1' : 'p2', armies: 1 };
+    }
+    const from = all.find(
+      (id) => p1Owned.has(id) && graph.territories[id].neighbors.some((n) => !p1Owned.has(n)),
+    )!;
+    const to = graph.territories[from].neighbors.find((n) => !p1Owned.has(n))!;
+    state.territories[from].armies = 60;
+    state.activePlayerIndex = 0;
+    state.phase = 'ATTACK';
+    const engine = new RiskEngine(state);
+
+    const res = engine.dispatch({ type: 'ATTACK', playerId: 'p1', fromId: from, toId: to, mode: 'BLITZ' });
+
+    expect(res.state.territories[to].ownerId).toBe('p1');
+    expect(res.state.phase).toBe('GAME_OVER');
+    expect(res.state.winnerId).toBe('p1');
+    expect(res.state.pendingOccupation).toBeNull();
   });
 });
 
@@ -288,6 +366,7 @@ describe('victoryCondition CAPITAL', () => {
     state.territories['argentina'] = { id: 'argentina', ownerId: 'p1', armies: 1 };
     state.capitals = { p1: 'argentina', p2: 'kamchatka', p3: ids.find((id) => id === 'egypt')! };
     state.territories['egypt'].ownerId = 'p1';
+    state.activePlayerIndex = 0;
     state.phase = 'ATTACK';
     const engine = new RiskEngine(state);
 
@@ -314,17 +393,32 @@ describe('victoryCondition MISSION', () => {
     expect(engine.getPlayerView(null).missions).toEqual({});
   });
 
-  it('accepts a claim only when the mission is fulfilled', () => {
+  it('ends the game as soon as a deploy fulfills the mission (D15)', () => {
     const state = newGame({ victoryCondition: 'MISSION' }).getFullState();
-    state.missions = { p1: { id: 'm', kind: 'TERRITORIES', count: 30, minArmies: 1 } };
+    const owned = ownedBy(state, 'p1');
+    for (const id of owned) {
+      state.territories[id].armies = 2;
+    }
+    state.territories[owned[0]].armies = 1;
+    state.missions = {
+      p1: { id: 'm', kind: 'TERRITORIES', count: owned.length, minArmies: 2 },
+      p2: { id: 'm2', kind: 'TERRITORIES', count: 42, minArmies: 1 },
+    };
+    state.activePlayerIndex = 0;
+    state.phase = 'DEPLOY';
+    state.players[0].reinforcementsAvailable = 3;
     const engine = new RiskEngine(state);
-    expect(engine.dispatch({ type: 'CLAIM_MISSION_VICTORY', playerId: 'p1' }).success).toBe(false);
 
-    const won = engine.getFullState();
-    Object.values(won.territories).forEach((t, idx) => (t.ownerId = idx < 30 ? 'p1' : 'p2'));
-    const winning = new RiskEngine(won);
-    expect(winning.dispatch({ type: 'CLAIM_MISSION_VICTORY', playerId: 'p1' }).success).toBe(true);
-    expect(winning.getFullState().winnerId).toBe('p1');
+    const res = engine.dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: 'p1',
+      territoryId: owned[0],
+      armies: 1,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.state.phase).toBe('GAME_OVER');
+    expect(res.state.winnerId).toBe('p1');
   });
 });
 
@@ -354,5 +448,178 @@ describe('setup phases', () => {
     });
 
     expect(engine.getFullState().players[1].eliminatedBy).toBe('p1');
+  });
+});
+
+describe('first player (D9)', () => {
+  function seedWithFirstPlayer(count: number, wanted: (index: number) => boolean): number {
+    const seed = Array.from({ length: 50 }, (_, i) => i + 1).find((s) =>
+      wanted(newGame({}, count, s).getFullState().firstPlayerIndex),
+    );
+    if (seed === undefined) {
+      throw new Error('No seed draws the wanted first player.');
+    }
+
+    return seed;
+  }
+
+  it('draws the same first player for the same seed', () => {
+    const a = newGame({}, 4, 9).getFullState().firstPlayerIndex;
+    const b = newGame({}, 4, 9).getFullState().firstPlayerIndex;
+
+    expect(a).toBe(b);
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(a).toBeLessThan(4);
+  });
+
+  it('draws different first players across seeds', () => {
+    const drawn = new Set(
+      Array.from({ length: 30 }, (_, i) => newGame({}, 3, i + 1).getFullState().firstPlayerIndex),
+    );
+
+    expect(drawn.size).toBe(3);
+  });
+
+  it('starts the first DEPLOY turn from the first player', () => {
+    const seed = seedWithFirstPlayer(3, (i) => i !== 0);
+    const state = newGame({}, 3, seed).getFullState();
+
+    expect(state.phase).toBe('DEPLOY');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+    expect(state.turnNumber).toBe(1);
+  });
+
+  it('starts GRAB claims from the first player', () => {
+    const seed = seedWithFirstPlayer(3, (i) => i !== 0);
+    const state = newGame({ territoryAllocation: 'GRAB' }, 3, seed).getFullState();
+
+    expect(state.phase).toBe('SETUP_ALLOCATION');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+  });
+
+  it('starts the capital choice from the first player', () => {
+    const seed = seedWithFirstPlayer(3, (i) => i !== 0);
+    const state = newGame({ victoryCondition: 'CAPITAL' }, 3, seed).getFullState();
+
+    expect(state.phase).toBe('SETUP_CAPITAL');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+  });
+
+  it('starts the manual deployment from the first player', () => {
+    const seed = seedWithFirstPlayer(3, (i) => i !== 0);
+    const state = newGame({ initialDeployment: 'MANUAL' }, 3, seed).getFullState();
+
+    expect(state.phase).toBe('SETUP_DEPLOYMENT');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+  });
+
+  it('deals RANDOM territories in turn order, from the first player', () => {
+    const seed = seedWithFirstPlayer(4, (i) => i >= 2);
+    const state = newGame({ territoryAllocation: 'RANDOM' }, 4, seed).getFullState();
+    const order = [0, 1, 2, 3].map((step) => state.players[(state.firstPlayerIndex + step) % 4]);
+
+    expect(order.map((p) => ownedBy(state, p.id).length)).toEqual([11, 11, 10, 10]);
+  });
+
+  it('counts a new turn when play steps onto the first player', () => {
+    const passTurn = (from: FullGameState): FullGameState => {
+      const engine = new RiskEngine({ ...from, phase: 'FORTIFY' });
+      engine.dispatch({ type: 'END_TURN', playerId: from.players[from.activePlayerIndex].id });
+
+      return engine.getFullState();
+    };
+    const start = { ...newGame({}, 3).getFullState(), firstPlayerIndex: 1, activePlayerIndex: 1 };
+
+    const toP3 = passTurn(start);
+    const toP1 = passTurn(toP3);
+    const toP2 = passTurn(toP1);
+
+    expect([toP3.activePlayerIndex, toP3.turnNumber]).toEqual([2, 1]);
+    expect([toP1.activePlayerIndex, toP1.turnNumber]).toEqual([0, 1]);
+    expect([toP2.activePlayerIndex, toP2.turnNumber]).toEqual([1, 2]);
+  });
+
+  it('loads an old save without firstPlayerIndex as player 0', () => {
+    const state = newGame({}).getFullState() as Partial<FullGameState>;
+    delete state.firstPlayerIndex;
+    delete state.setupPlacedThisTurn;
+
+    const loaded = new RiskEngine(state as FullGameState).getFullState();
+    expect(loaded.firstPlayerIndex).toBe(0);
+    expect(loaded.setupPlacedThisTurn).toBe(0);
+  });
+});
+
+describe('initialDeployment ROUND_ROBIN_3 (D4)', () => {
+  function roundRobin(count = 2): RiskEngine {
+    return newGame({ initialDeployment: 'ROUND_ROBIN_3' }, count);
+  }
+
+  function deployOnFirstOwned(engine: RiskEngine, armies: number) {
+    const id = activeId(engine);
+
+    return engine.dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: id,
+      territoryId: ownedBy(engine.getFullState(), id)[0],
+      armies,
+    });
+  }
+
+  it('starts from the first player in SETUP_DEPLOYMENT', () => {
+    const state = roundRobin().getFullState();
+
+    expect(state.phase).toBe('SETUP_DEPLOYMENT');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+    expect(state.setupPlacedThisTurn).toBe(0);
+  });
+
+  it('caps each step at 3 armies, then passes to the next player', () => {
+    const engine = roundRobin(3);
+    const first = activeId(engine);
+    const pool = engine.getFullState().players.find((p) => p.id === first)!.reinforcementsAvailable;
+
+    expect(deployOnFirstOwned(engine, 10).success).toBe(true);
+
+    const state = engine.getFullState();
+    expect(state.players.find((p) => p.id === first)!.reinforcementsAvailable).toBe(pool - 3);
+    expect(state.activePlayerIndex).toBe((state.firstPlayerIndex + 1) % 3);
+    expect(state.setupPlacedThisTurn).toBe(0);
+  });
+
+  it('lets a player split the 3 armies over several commands', () => {
+    const engine = roundRobin();
+    const first = activeId(engine);
+
+    deployOnFirstOwned(engine, 2);
+    expect(activeId(engine)).toBe(first);
+    expect(engine.getFullState().setupPlacedThisTurn).toBe(2);
+
+    deployOnFirstOwned(engine, 5);
+    expect(activeId(engine)).not.toBe(first);
+  });
+
+  it('ends the setup with a shorter last step and starts from the first player', () => {
+    const engine = roundRobin();
+    const start = engine.getFullState();
+    const pools = start.players.map((p) => p.reinforcementsAvailable);
+    expect(pools.every((pool) => pool % 3 !== 0)).toBe(true);
+
+    const placed: number[] = [];
+    for (let i = 0; i < 100 && engine.getFullState().phase === 'SETUP_DEPLOYMENT'; i++) {
+      const before = engine.getFullState();
+      const id = activeId(engine);
+      const left = before.players.find((p) => p.id === id)!.reinforcementsAvailable;
+      deployOnFirstOwned(engine, 3);
+      const after = engine.getFullState().players.find((p) => p.id === id)!;
+      placed.push(left - after.reinforcementsAvailable);
+    }
+
+    const state = engine.getFullState();
+    expect(state.phase).toBe('DEPLOY');
+    expect(state.activePlayerIndex).toBe(state.firstPlayerIndex);
+    expect(placed.every((n) => n >= 1 && n <= 3)).toBe(true);
+    expect(placed.filter((n) => n < 3)).toHaveLength(2);
+    expect(placed.reduce((a, b) => a + b, 0)).toBe(pools[0] + pools[1]);
   });
 });
