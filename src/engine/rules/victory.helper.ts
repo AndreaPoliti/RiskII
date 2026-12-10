@@ -126,3 +126,36 @@ export function isMissionAccomplished(
     }
   }
 }
+
+/** The state findWinner reads: the victory input plus the goal and the turn order. */
+export type WinnerInput = VictoryInput &
+  Pick<FullGameState, 'settings' | 'mapVariant' | 'activePlayerIndex'>;
+
+/** Whether the player meets the match goal right now: domination, capitals or mission. */
+function meetsGoal(state: WinnerInput, graph: MapGraph, playerId: string): boolean {
+  const condition = state.settings.victoryCondition;
+
+  if (condition === 'CAPITAL') {
+    return hasCapitalVictory(state, playerId);
+  }
+
+  if (condition === 'MISSION') {
+    return isMissionAccomplished(state, graph, playerId);
+  }
+
+  const threshold = getDominationThreshold(condition, state.mapVariant);
+
+  return threshold !== null && countOwnedTerritories(state, playerId) >= threshold;
+}
+
+/**
+ * The first living player who meets the match goal, or null (D15).
+ * The active player is checked first, then the others in seat order after it.
+ */
+export function findWinner(state: WinnerInput, graph: MapGraph): string | null {
+  const { players, activePlayerIndex } = state;
+  const ordered = [...players.slice(activePlayerIndex), ...players.slice(0, activePlayerIndex)];
+  const winner = ordered.find((p) => !p.isEliminated && meetsGoal(state, graph, p.id));
+
+  return winner?.id ?? null;
+}

@@ -35,16 +35,18 @@ If `rule-mcp` is not on the `PATH`, the hook prints a warning and lets the commi
 
 ## Tests
 
-Current state, checked with `pnpm ng test --watch=false` on 2026-12-09: 17 files, 126 tests, all green.
+Current state, checked with `pnpm test` on 2026-12-10: 20 files, 183 tests, all green.
 
 | Spec | Covers |
 | --- | --- |
 | `engine/map/map-graph.helper.spec.ts` | Territory counts and graph symmetry on both variants. |
 | `engine/utils/prng.spec.ts` | PRNG reproducibility per seed, resume from state, dice range, shuffle. |
-| `engine/risk-engine.spec.ts` | Determinism, combat ids, card bonus, forced trade, hidden hands, a scripted game to `GAME_OVER`. |
-| `engine/risk-engine.settings.spec.ts` | SPEC 4.1 settings through `dispatch`: GRAB, ELECTION auction, manual deployment, capitals, missions, domination goals, old saves. |
-| `engine/rules/*.spec.ts` | Card trade values, mission deck, starting armies, victory checks. |
-| `engine/ai/ai-setup.spec.ts` | AI claims, bids, capital choice and manual deployment. |
+| `engine/risk-engine.spec.ts` | Determinism, combat ids, card bonus, one set per turn, no forced trade, inherited cards, hidden hands, a scripted game to `GAME_OVER`. |
+| `engine/risk-engine.settings.spec.ts` | SPEC 4.1 settings through `dispatch`: GRAB, ELECTION auction, manual and 3-at-a-time deployment, deploy cap, first player, capitals, missions, immediate victory, old saves. |
+| `engine/models/rule-presets.spec.ts` | The two rule presets and `matchPreset`. |
+| `engine/rules/*.spec.ts` | Card set validity and values, reinforcements, mission deck, starting armies, victory checks and `findWinner`. |
+| `engine/ai/ai-setup.spec.ts` | AI claims, bids, capital choice, manual and 3-at-a-time deployment. |
+| `engine/ai/ai-bot.spec.ts` | AI deploy with and without the cap, one trade per turn, AI-only matches to `GAME_OVER` under both presets. |
 | `services/gateway/local-session.gateway.spec.ts` | Gateway token, P2P secrets and slot rules, spectator and AI views, HotSeat, auction clock with fake timers. |
 | `services/network/peer-transport.spec.ts` | Connection binding to the first `JOIN_LOBBY` secret, routing, disconnects, room codes. |
 | `services/ui/player-color-sheet.service.spec.ts` | Player color rules and the rejection of unsafe ids and colors. |

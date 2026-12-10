@@ -5,7 +5,6 @@ import { computeAiBid } from '@engine/ai/ai-setup';
 import { MapVariant } from '@engine/map/map.models';
 import {
   ActionResult,
-  DEFAULT_GAME_SETTINGS,
   FullGameState,
   GameSettings,
   MAX_PLAYERS,
@@ -13,6 +12,7 @@ import {
   PlayerConfig,
   PlayerViewState,
 } from '@engine/models/game.models';
+import { RULE_PRESETS } from '@engine/models/rule-presets';
 import { RiskEngine } from '@engine/risk-engine';
 import {
   HostToClientMessage,
@@ -123,8 +123,9 @@ export class LocalSessionGateway implements GameSessionGateway {
   readonly connectionStatus = signal<string>('Modalità Locale (Offline)');
   readonly localPlayerId = signal<string | null>('p1');
   readonly lobbySlots = signal<LobbySlotInfo[]>(structuredClone(DEFAULT_PLAYERS));
-  readonly lobbyMapVariant = signal<MapVariant>('RISK_II_48');
-  readonly lobbySettings = signal<GameSettings>({ ...DEFAULT_GAME_SETTINGS });
+  /** The lobby starts from the original board game rules (D19). */
+  readonly lobbyMapVariant = signal<MapVariant>(RULE_PRESETS.RISIKO_CLASSIC.mapVariant);
+  readonly lobbySettings = signal<GameSettings>({ ...RULE_PRESETS.RISIKO_CLASSIC.settings });
 
   /** Seconds left before the current ELECTION lot closes, once nobody bids for 5 seconds. */
   readonly auctionCountdown = signal<number | null>(null);

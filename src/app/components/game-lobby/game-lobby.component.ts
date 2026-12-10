@@ -1,10 +1,11 @@
 // src/app/components/game-lobby/game-lobby.component.ts
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AI_GENERALS } from '@engine/ai/ai-bot';
 import { MapVariant } from '@engine/map/map.models';
-import { AiGeneralId, GameSettings, MAX_PLAYERS, PlayerConfig } from '@engine/models/game.models';
+import { AiGeneralId, GameSettings, MAX_PLAYERS } from '@engine/models/game.models';
+import { matchPreset, RULE_PRESETS, RulePresetId } from '@engine/models/rule-presets';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { SavedGameRecord } from '@services/storage/game-storage.service';
 import { LobbySlotInfo } from '@services/network/p2p.models';
@@ -31,10 +32,15 @@ const SETTING_OPTIONS = {
   initialDeployment: [
     { value: 'AUTOMATIC', label: 'Automatico' },
     { value: 'MANUAL', label: 'Manuale' },
+    { value: 'ROUND_ROBIN_3', label: 'A turno, 3 armate per volta' },
+  ],
+  deployCap: [
+    { value: 'NONE', label: 'Nessun limite' },
+    { value: 'FRIENDLY_NEIGHBORS', label: '1 + territori amici confinanti' },
   ],
   cardTradeMode: [
     { value: 'ASCENDING', label: 'Crescente (4, 6, 8, 10...)' },
-    { value: 'FIXED_SET', label: 'Fisso per combinazione (4/6/8/10)' },
+    { value: 'FIXED_SET', label: 'Fisso per combinazione (4/6/8/10/12)' },
   ],
   victoryCondition: [
     { value: 'DOMINATION_100', label: 'Dominio totale' },
@@ -44,6 +50,10 @@ const SETTING_OPTIONS = {
     { value: 'CAPITAL', label: 'Capitali' },
   ],
 } as const;
+
+/** Player counts of the original board game. */
+const ORIGINAL_MIN_PLAYERS = 3;
+const ORIGINAL_MAX_PLAYERS = 6;
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -58,9 +68,32 @@ export class GameLobbyComponent {
   readonly maxPlayers = MAX_PLAYERS;
   readonly settingOptions = SETTING_OPTIONS;
 
+  /** The preset the lobby values match, or CUSTOM. */
+  readonly activePreset = computed(() =>
+    matchPreset(this.gateway.lobbyMapVariant(), this.gateway.lobbySettings()),
+  );
+
+  /** Whether RISIKO_CLASSIC runs with a player count the original game does not allow. */
+  readonly isPlayerCountUnoriginal = computed(() => {
+    const count = this.gateway.lobbySlots().length;
+
+    return (
+      this.activePreset() === 'RISIKO_CLASSIC' &&
+      (count < ORIGINAL_MIN_PLAYERS || count > ORIGINAL_MAX_PLAYERS)
+    );
+  });
+
   myPlayerName = 'Comandante';
   joinCodeInput = '';
   manualSaveTitle = '';
+
+  /** Sets the map and every setting of a preset in one step. */
+  applyPreset(id: RulePresetId): void {
+    const preset = RULE_PRESETS[id];
+    this.gateway.lobbyMapVariant.set(preset.mapVariant);
+    this.gateway.lobbySettings.set({ ...preset.settings });
+    this.gateway.broadcastLobbyFromHost();
+  }
 
   setVariant(v: MapVariant): void {
     this.gateway.lobbyMapVariant.set(v);

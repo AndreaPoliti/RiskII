@@ -18,7 +18,7 @@ import {
 } from './models/game.models';
 import { createShuffledDeck, getCardTradeBonus, isValidCardSet } from './rules/cards.helper';
 import {
-  calculateRisk2Reinforcements,
+  calculateReinforcements,
   getTerritoryDeployQuota,
 } from './rules/reinforcements.helper';
 import { dealMissions } from './rules/missions.helper';
@@ -29,14 +29,15 @@ import {
   pickPlayerWithFewestTerritories,
 } from './rules/setup.helper';
 import { getStartingArmies } from './rules/starting-armies.helper';
-import {
-  countOwnedTerritories,
-  getDominationThreshold,
-  hasCapitalVictory,
-  isMissionAccomplished,
-} from './rules/victory.helper';
+import { findWinner } from './rules/victory.helper';
 import { SeededRng } from './utils/prng';
 
+/** Mixed into the seed for the first-player stream, so the main stream stays untouched. */
+const FIRST_PLAYER_STREAM = 0x5f3759df;
+/** Armies a player places per step under ROUND_ROBIN_3 (D4). */
+const ROUND_ROBIN_STEP = 3;
+
+/** The pure rules engine: applies GameCommands to a FullGameState (SPEC 8). */
 export class RiskEngine {
   private state: FullGameState;
   private graph: MapGraph;
@@ -44,6 +45,9 @@ export class RiskEngine {
   constructor(initialState: FullGameState) {
     this.state = structuredClone(initialState);
     this.state.deployedThisTurn ??= {};
+    this.state.setTradedThisTurn ??= false;
+    this.state.firstPlayerIndex ??= 0;
+    this.state.setupPlacedThisTurn ??= 0;
     this.state.fortifySourceId ??= null;
     this.state.combatSequence ??= 0;
     this.state.settings = { ...DEFAULT_GAME_SETTINGS, ...this.state.settings };
@@ -68,6 +72,10 @@ export class RiskEngine {
     const rng = new SeededRng(seed);
     const graph = buildMapGraph(options.mapVariant);
     const initialPool = getStartingArmies(options.players.length, options.mapVariant);
+    const firstPlayerIndex = new SeededRng(seed ^ FIRST_PLAYER_STREAM).nextInt(
+      0,
+      options.players.length - 1,
+    );
 
     const players: PlayerState[] = options.players.map((p) => ({
       ...p,
@@ -85,7 +93,7 @@ export class RiskEngine {
 
     if (settings.territoryAllocation === 'RANDOM') {
       rng.shuffle(graph.territoryList).forEach((node, idx) => {
-        claimTerritory(territories[node.id], players[idx % players.length]);
+        claimTerritory(territories[node.id], players[(firstPlayerIndex + idx) % players.length]);
       });
       // Without setup choices left, the armies are placed now, as older matches did.
       if (settings.initialDeployment === 'AUTOMATIC' && settings.victoryCondition !== 'CAPITAL') {
@@ -108,7 +116,9 @@ export class RiskEngine {
       settings,
       rngState: rng.state,
       turnNumber: 1,
-      activePlayerIndex: 0,
+      firstPlayerIndex,
+      activePlayerIndex: firstPlayerIndex,
+      setupPlacedThisTurn: 0,
       phase: 'SETUP_ALLOCATION',
       players,
       territories,
@@ -117,6 +127,7 @@ export class RiskEngine {
       deck,
       discardPile: [],
       cardTradesCount: 0,
+      setTradedThisTurn: false,
       combatSequence: 0,
       pendingOccupation: null,
       lastCombat: null,
@@ -174,6 +185,11 @@ export class RiskEngine {
 
   public dispatch(command: GameCommand): ActionResult {
     const error = this.execute(command);
+
+    if (error === null) {
+      this.declareImmediateWinner();
+    }
+
     const state = this.getPlayerView(command.playerId);
     return error === null ? { success: true, state } : { success: false, error, state };
   }
@@ -203,8 +219,6 @@ export class RiskEngine {
         return this.handleClaimTerritory(command.territoryId);
       case 'CHOOSE_CAPITAL':
         return this.handleChooseCapital(command.territoryId);
-      case 'CLAIM_MISSION_VICTORY':
-        return this.handleClaimMissionVictory();
       case 'TRADE_CARDS':
         return this.handleTradeCards(command.cardIds);
       case 'DEPLOY_ARMIES':
@@ -236,7 +250,7 @@ export class RiskEngine {
    */
   private advanceSetup(): void {
     const { settings } = this.state;
-    const alive = () => this.state.players.filter((p) => !p.isEliminated);
+    const alive = () => this.playersInTurnOrder();
 
     if (Object.values(this.state.territories).some((t) => t.ownerId === null)) {
       this.state.phase = 'SETUP_ALLOCATION';
@@ -264,9 +278,10 @@ export class RiskEngine {
     }
 
     const withPool = alive().find((p) => p.reinforcementsAvailable > 0);
-    if (withPool && settings.initialDeployment === 'MANUAL') {
+    if (withPool && settings.initialDeployment !== 'AUTOMATIC') {
       this.state.phase = 'SETUP_DEPLOYMENT';
       this.state.activePlayerIndex = this.state.players.indexOf(withPool);
+      this.state.setupPlacedThisTurn = 0;
       return;
     }
     if (withPool) {
@@ -278,9 +293,17 @@ export class RiskEngine {
     this.startFirstTurn();
   }
 
+  /** Living players, starting from the first player (D9). */
+  private playersInTurnOrder(): PlayerState[] {
+    const { players, firstPlayerIndex } = this.state;
+    const rotated = [...players.slice(firstPlayerIndex), ...players.slice(0, firstPlayerIndex)];
+
+    return rotated.filter((p) => !p.isEliminated);
+  }
+
   private startFirstTurn(): void {
-    const first = this.state.players.find((p) => !p.isEliminated)!;
-    const breakdown = calculateRisk2Reinforcements(this.graph, this.state.territories, first.id);
+    const [first] = this.playersInTurnOrder();
+    const breakdown = calculateReinforcements(this.graph, this.state.territories, first.id);
 
     for (const player of this.state.players) {
       player.reinforcementsAvailable = 0;
@@ -290,6 +313,7 @@ export class RiskEngine {
     this.state.turnNumber = 1;
     this.state.phase = 'DEPLOY';
     this.state.deployedThisTurn = {};
+    this.state.setTradedThisTurn = false;
     this.state.lastReinforcementBreakdown = breakdown;
   }
 
@@ -416,13 +440,32 @@ export class RiskEngine {
       return this.fail('Puoi schierare armate solo sui tuoi territori.');
     }
 
-    const count = Math.min(Math.floor(armies), player.reinforcementsAvailable);
+    const stepLeft =
+      this.state.settings.initialDeployment === 'ROUND_ROBIN_3'
+        ? ROUND_ROBIN_STEP - this.state.setupPlacedThisTurn
+        : player.reinforcementsAvailable;
+    const count = Math.min(Math.floor(armies), stepLeft, player.reinforcementsAvailable);
+
     if (count <= 0) {
       return this.fail('Inserisci un numero di armate maggiore di zero.');
     }
 
     territory.armies += count;
     player.reinforcementsAvailable -= count;
+
+    if (this.state.settings.initialDeployment === 'ROUND_ROBIN_3') {
+      this.state.setupPlacedThisTurn += count;
+
+      if (
+        this.state.setupPlacedThisTurn >= ROUND_ROBIN_STEP ||
+        player.reinforcementsAvailable === 0
+      ) {
+        this.passSetupStep();
+      }
+
+      return this.ok();
+    }
+
     if (player.reinforcementsAvailable === 0) {
       this.advanceSetup();
     }
@@ -430,19 +473,39 @@ export class RiskEngine {
     return this.ok();
   }
 
-  private handleClaimMissionVictory(): string | null {
-    if (this.state.settings.victoryCondition !== 'MISSION' || this.isSetupPhase()) {
-      return this.fail('Non c’è nessuna missione da reclamare.');
+  /**
+   * Ends a ROUND_ROBIN_3 step: the next player with armies left places next,
+   * and the setup ends when no pool is left (D4).
+   */
+  private passSetupStep(): void {
+    this.state.setupPlacedThisTurn = 0;
+    const total = this.state.players.length;
+
+    for (let offset = 1; offset <= total; offset++) {
+      const index = (this.state.activePlayerIndex + offset) % total;
+      const candidate = this.state.players[index];
+
+      if (!candidate.isEliminated && candidate.reinforcementsAvailable > 0) {
+        this.state.activePlayerIndex = index;
+
+        return;
+      }
     }
 
-    const player = this.state.players[this.state.activePlayerIndex];
-    if (!isMissionAccomplished(this.state, this.graph, player.id)) {
-      return this.fail('La tua missione non è ancora compiuta.');
+    this.advanceSetup();
+  }
+
+  /** Every goal ends the match as soon as it is met, outside the setup (D15). */
+  private declareImmediateWinner(): void {
+    if (this.state.phase === 'GAME_OVER' || this.isSetupPhase()) {
+      return;
     }
 
-    this.declareWinner(player.id);
+    const winnerId = findWinner(this.state, this.graph);
 
-    return this.ok();
+    if (winnerId !== null) {
+      this.declareWinner(winnerId);
+    }
   }
 
   private declareWinner(playerId: string): void {
@@ -456,6 +519,9 @@ export class RiskEngine {
   private handleTradeCards(cardIds: [string, string, string]): string | null {
     if (this.state.phase !== 'DEPLOY') {
       return this.fail('Puoi giocare un Tris di carte solo nella fase di Rinforzo.');
+    }
+    if (this.state.setTradedThisTurn) {
+      return this.fail('Hai già giocato un Tris in questo turno.');
     }
 
     const player = this.state.players[this.state.activePlayerIndex];
@@ -473,16 +539,18 @@ export class RiskEngine {
       selectedCards[2],
     ];
 
-    if (!isValidCardSet(tuple)) {
-      return this.fail('Combinazione non valida: servono 3 simboli uguali, 3 diversi o un Jolly.');
+    const mode = this.state.settings.cardTradeMode;
+    if (!isValidCardSet(tuple, mode)) {
+      return this.fail(
+        mode === 'FIXED_SET'
+          ? 'Combinazione non valida: servono 3 simboli uguali, 3 diversi o un Jolly con 2 uguali.'
+          : 'Combinazione non valida: servono 3 simboli uguali, 3 diversi o un Jolly.',
+      );
     }
 
-    const bonusArmies = getCardTradeBonus(
-      this.state.settings.cardTradeMode,
-      this.state.cardTradesCount,
-      tuple,
-    );
+    const bonusArmies = getCardTradeBonus(mode, this.state.cardTradesCount, tuple);
     this.state.cardTradesCount += 1;
+    this.state.setTradedThisTurn = true;
     player.reinforcementsAvailable += bonusArmies;
 
     for (const card of tuple) {
@@ -504,28 +572,30 @@ export class RiskEngine {
     }
     const player = this.state.players[this.state.activePlayerIndex];
 
-    if (player.cards.length >= 5) {
-      return this.fail('Hai 5 o più carte in mano: devi prima scambiare un Tris!');
-    }
-
     const territory = this.state.territories[territoryId];
     if (!territory || territory.ownerId !== player.id) {
       return this.fail('Puoi piazzare rinforzi solo sui tuoi territori.');
     }
 
-    const quota = getTerritoryDeployQuota(
-      this.graph,
-      this.state.territories,
-      this.state.deployedThisTurn,
-      territoryId,
-      player.id,
-      player.reinforcementsAvailable,
-    );
+    let allowed = player.reinforcementsAvailable;
 
-    if (quota.remainingAllowed <= 0) {
-      return this.fail(
-        `Limite raggiunto per ${this.graph.territories[territoryId].name}: max ${quota.maxPerTurn} armate in questo turno (1 + ${quota.friendlyNeighborsCount} territori amici confinanti).`,
+    if (this.state.settings.deployCap === 'FRIENDLY_NEIGHBORS') {
+      const quota = getTerritoryDeployQuota(
+        this.graph,
+        this.state.territories,
+        this.state.deployedThisTurn,
+        territoryId,
+        player.id,
+        player.reinforcementsAvailable,
       );
+
+      if (quota.remainingAllowed <= 0) {
+        return this.fail(
+          `Limite raggiunto per ${this.graph.territories[territoryId].name}: max ${quota.maxPerTurn} armate in questo turno (1 + ${quota.friendlyNeighborsCount} territori amici confinanti).`,
+        );
+      }
+
+      allowed = quota.remainingAllowed;
     }
 
     const requested = Math.floor(armies);
@@ -533,7 +603,7 @@ export class RiskEngine {
       return this.fail('Inserisci un numero di armate maggiore di zero.');
     }
 
-    const count = Math.min(requested, quota.remainingAllowed, player.reinforcementsAvailable);
+    const count = Math.min(requested, allowed, player.reinforcementsAvailable);
 
     territory.armies += count;
     player.reinforcementsAvailable -= count;
@@ -652,15 +722,8 @@ export class RiskEngine {
       }
 
       this.checkPlayerElimination(defenderPlayerId, player);
-      if (
-        this.state.winnerId === null &&
-        this.state.settings.victoryCondition === 'CAPITAL' &&
-        hasCapitalVictory(this.state, player.id)
-      ) {
-        this.declareWinner(player.id);
-      }
       if (this.state.phase === 'ATTACK') {
-        this.resumeAttackAfterConquest(player);
+        this.resumeAttackAfterConquest();
       }
     }
 
@@ -703,7 +766,7 @@ export class RiskEngine {
     }
 
     this.state.pendingOccupation = null;
-    this.resumeAttackAfterConquest(this.state.players[this.state.activePlayerIndex]);
+    this.resumeAttackAfterConquest();
 
     return this.ok();
   }
@@ -770,15 +833,6 @@ export class RiskEngine {
     }
 
     const currentPlayer = this.state.players[this.state.activePlayerIndex];
-    const threshold = getDominationThreshold(
-      this.state.settings.victoryCondition,
-      this.state.mapVariant,
-    );
-
-    if (threshold !== null && countOwnedTerritories(this.state, currentPlayer.id) >= threshold) {
-      this.declareWinner(currentPlayer.id);
-      return this.ok();
-    }
 
     if (currentPlayer.conqueredTerritoryThisTurn) {
       this.drawCardForPlayer(currentPlayer);
@@ -789,7 +843,7 @@ export class RiskEngine {
 
     do {
       nextIdx = (nextIdx + 1) % totalPlayers;
-      if (nextIdx === 0) {
+      if (nextIdx === this.state.firstPlayerIndex) {
         this.state.turnNumber += 1;
       }
     } while (this.state.players[nextIdx].isEliminated);
@@ -798,7 +852,7 @@ export class RiskEngine {
     const nextPlayer = this.state.players[nextIdx];
     nextPlayer.conqueredTerritoryThisTurn = false;
 
-    const breakdown = calculateRisk2Reinforcements(
+    const breakdown = calculateReinforcements(
       this.graph,
       this.state.territories,
       nextPlayer.id,
@@ -806,6 +860,7 @@ export class RiskEngine {
     nextPlayer.reinforcementsAvailable = breakdown.totalArmies;
     this.state.lastReinforcementBreakdown = breakdown;
     this.state.deployedThisTurn = {};
+    this.state.setTradedThisTurn = false;
     this.state.fortifySourceId = null;
     this.state.lastCombat = null;
     this.state.phase = 'DEPLOY';
@@ -849,13 +904,12 @@ export class RiskEngine {
   }
 
   /**
-   * After a conquest the attack goes on, unless inherited cards brought the hand
-   * to 6 or more (SPEC 5.2.4): then the player returns to DEPLOY, where the
-   * 5-card rule forces trades and the traded armies must be placed first.
+   * After a conquest the attack goes on. Inherited cards wait for the next turn,
+   * whatever the hand size (D14).
    */
-  private resumeAttackAfterConquest(player: PlayerState): void {
+  private resumeAttackAfterConquest(): void {
     if (this.state.phase === 'GAME_OVER') return;
-    this.state.phase = player.cards.length >= 6 ? 'DEPLOY' : 'ATTACK';
+    this.state.phase = 'ATTACK';
   }
 
   private ok(): null {

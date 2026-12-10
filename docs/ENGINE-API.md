@@ -9,7 +9,7 @@ Source: `src/engine/risk-engine.ts`.
 | Member | Description |
 | --- | --- |
 | `static createNewGame({ mapVariant, players, seed, settings? })` | Builds a new match with `GameSettings` merged over `DEFAULT_GAME_SETTINGS`: runs the automatic setup steps and stops at the first `SETUP_*` phase that needs players, or at the first `DEPLOY` turn. Throws for fewer than 2 or more than 8 players. |
-| `constructor(initialState: FullGameState)` | Restores a match from a saved state. Deep clones it and fills fields that older saves lack: `deployedThisTurn`, `fortifySourceId`, `combatSequence`, `settings`, `auction`, `pendingCapitals`, `capitals`, `missions`, `lastCombat.id`. |
+| `constructor(initialState: FullGameState)` | Restores a match from a saved state. Deep clones it and fills fields that older saves lack: `deployedThisTurn`, `setTradedThisTurn` (`false`), `firstPlayerIndex` (`0`), `setupPlacedThisTurn` (`0`), `fortifySourceId`, `combatSequence`, `settings` (`deployCap` defaults to `FRIENDLY_NEIGHBORS`), `auction`, `pendingCapitals`, `capitals`, `missions`, `lastCombat.id`. |
 | `dispatch(command: GameCommand): ActionResult` | Validates and applies one command. |
 | `getPlayerView(viewerId: string \| null): PlayerViewState` | Returns a deep-cloned view without PRNG state and deck contents. Only the viewer's hand is visible; `null` hides every hand. |
 | `getFullState(): FullGameState` | Returns a deep clone of the full state, used for saves. |
@@ -29,16 +29,17 @@ All commands carry `playerId`. Error messages are Italian, user-facing strings.
 | `PLACE_BID` | `raise: 5 \| 10` | `SETUP_ALLOCATION` (ELECTION) | Raises the high bid on the current lot. Any living player except the leader, within the budget. |
 | `CLOSE_AUCTION_LOT` | none | `SETUP_ALLOCATION` (ELECTION) | Awards the lot, requeues it once if unsold, or gives it to the player with fewest territories. Sent by the host clock only. |
 | `CHOOSE_CAPITAL` | `territoryId` | `SETUP_CAPITAL` | Records a hidden capital on an own territory. All capitals are revealed once every living player chose. |
-| `TRADE_CARDS` | `cardIds: [string, string, string]` | `DEPLOY` | Adds the set value to the pool, +2 on each owned card territory. |
-| `DEPLOY_ARMIES` | `territoryId`, `armies` | `SETUP_DEPLOYMENT`, `DEPLOY` | Setup: places any part of the pool, no cap. `DEPLOY`: places up to the quota and the pool; moves to `ATTACK` at pool 0. |
+| `TRADE_CARDS` | `cardIds: [string, string, string]` | `DEPLOY` | Adds the set value to the pool, +2 on each owned card territory. Refused after a set this turn, or for a set the `cardTradeMode` does not accept. |
+| `DEPLOY_ARMIES` | `territoryId`, `armies` | `SETUP_DEPLOYMENT`, `DEPLOY` | Setup: places any part of the pool, at most 3 per step under `ROUND_ROBIN_3`. `DEPLOY`: places up to the pool, and up to the quota under `FRIENDLY_NEIGHBORS`; moves to `ATTACK` at pool 0. |
 | `ATTACK` | `fromId`, `toId`, `mode: 'SINGLE' \| 'BLITZ'`, `attackerDice?: 1 \| 2 \| 3` | `ATTACK` | Rolls dice, writes `lastCombat`, may conquer. |
 | `OCCUPY_TERRITORY` | `armiesToMove` | `OCCUPY` | Moves extra armies, back to `ATTACK`. |
 | `END_ATTACK_PHASE` | none | `ATTACK` | Moves to `FORTIFY`. |
 | `FORTIFY` | `fromId`, `toId`, `armies` | `FORTIFY` | Moves armies and locks the source. |
-| `END_TURN` | none | `ATTACK`, `FORTIFY` | Ends the match on a domination goal; else draws a card if earned and activates the next player. |
-| `CLAIM_MISSION_VICTORY` | none | Any phase after setup, MISSION goal | Wins the match if the mission is fulfilled. |
+| `END_TURN` | none | `ATTACK`, `FORTIFY` | Draws a card if earned and activates the next player. |
 
 Requested army counts are floored and clamped to the allowed maximum instead of being refused.
+After every successful command outside the setup, `dispatch` calls `findWinner` and ends the match with `GAME_OVER` if a goal is met.
+There is no claim command: missions, capitals and domination are all detected by the engine.
 
 ## State model
 
@@ -50,14 +51,17 @@ All types below live in `src/engine/models/game.models.ts`.
 | --- | --- |
 | `gameId` | `risik2-<seed>`. |
 | `mapVariant` | `'RISK_II_48'` or `'CLASSIC_42'`. |
-| `settings: GameSettings` | `territoryAllocation`, `initialDeployment`, `cardTradeMode`, `victoryCondition`. |
+| `settings: GameSettings` | `territoryAllocation`, `initialDeployment`, `deployCap`, `cardTradeMode`, `victoryCondition`. |
 | `rngState` | Current Mulberry32 state. |
+| `firstPlayerIndex` | Player drawn from the seed who opens the setup and every round. |
 | `turnNumber`, `activePlayerIndex`, `phase` | Turn position. `phase` is a `TurnPhase`: three `SETUP_*` phases, `DEPLOY`, `ATTACK`, `OCCUPY`, `FORTIFY`, `GAME_OVER`. |
 | `players: PlayerState[]` | Config plus `isEliminated`, `eliminatedBy`, `reinforcementsAvailable`, `conqueredTerritoryThisTurn`, `cards`. |
 | `territories` | `Record<TerritoryId, { id, ownerId, armies }>`. `ownerId` is `null` only while GRAB or ELECTION allocate the map. |
 | `deployedThisTurn` | Armies placed per territory this turn, for the quota. |
+| `setupPlacedThisTurn` | Armies the active player placed in the current `ROUND_ROBIN_3` step. |
 | `fortifySourceId` | Locked tactical move source, or `null`. |
 | `deck`, `discardPile`, `cardTradesCount` | Card state. |
+| `setTradedThisTurn` | Whether the active player traded a set this turn. |
 | `combatSequence` | Number of combats resolved, the source of `CombatReport.id`. |
 | `pendingOccupation` | `{ fromId, toId, minArmies, maxArmies }` during `OCCUPY`. |
 | `lastCombat: CombatReport` | Last battle, shown by the combat modal. |
@@ -67,8 +71,11 @@ All types below live in `src/engine/models/game.models.ts`.
 | `pendingCapitals`, `capitals` | Capitals chosen but hidden, and capitals revealed, by player. |
 | `missions` | Secret `MissionCard` per player: `CONTINENTS`, `TERRITORIES` or `ELIMINATE`. |
 
-`GameSettings`, `DEFAULT_GAME_SETTINGS` (RANDOM, AUTOMATIC, ASCENDING, DOMINATION_100), `MIN_PLAYERS` (2),
+`GameSettings`, `DEFAULT_GAME_SETTINGS` (RANDOM, AUTOMATIC, FRIENDLY_NEIGHBORS, ASCENDING, DOMINATION_100), `MIN_PLAYERS` (2),
 `MAX_PLAYERS` (8) and `ELECTION_BUDGET` (1000) live in the same file.
+
+`src/engine/models/rule-presets.ts` holds `RULE_PRESETS` (`RISIKO_CLASSIC` and `HOUSE`, each a `mapVariant` and `GameSettings`)
+and `matchPreset(mapVariant, settings)`, which returns the preset id or `CUSTOM`.
 
 ### PlayerViewState
 
@@ -93,7 +100,6 @@ These functions live in `src/engine/map/map-graph.helper.ts`.
 | --- | --- |
 | `buildMapGraph(variant = 'RISK_II_48')` | Filters exclusive territories for `CLASSIC_42` and prunes their edges. |
 | `areTerritoriesAdjacent(graph, a, b)` | True if `b` is a neighbor of `a` in the active variant. |
-| `getLargestConnectedEmpireSize(graph, owned)` | Size of the biggest connected owned group (BFS). |
 | `validateGraphSymmetry(graph)` | List of asymmetric or dangling edges. |
 
 `TerritoryNode` holds `id`, Italian `name`, `continentId`, `isRisk2Exclusive`, `centroid` on a 1200 by 650 canvas and `neighbors`.
@@ -102,15 +108,15 @@ These functions live in `src/engine/map/map-graph.helper.ts`.
 
 `src/engine/rules/reinforcements.helper.ts`:
 
-- `calculateRisk2Reinforcements(graph, territories, playerId)` returns a `ReinforcementBreakdown`.
+- `calculateReinforcements(graph, territories, playerId)` returns a `ReinforcementBreakdown`: `max(1, floor(owned / 3))` plus continent bonuses.
 - `getTerritoryDeployQuota(graph, territories, deployedThisTurn, territoryId, playerId, pool)` returns `{ friendlyNeighborsCount, maxPerTurn, alreadyDeployed, remainingAllowed, isCapBypassed }`.
 
 `src/engine/rules/cards.helper.ts`:
 
 - `createShuffledDeck(graph, rng)` builds the territory cards and 2 jokers, then shuffles.
-- `isValidCardSet(cards)` checks a set of three.
-- `findValidCardSetInHand(hand)` returns the first valid set, or `null`.
-- `getCardTradeBonus(mode, tradesCount, cards)` returns the value of the next trade: the global scale for `ASCENDING`, the set value for `FIXED_SET`.
+- `isValidCardSet(cards, mode)` checks a set of three. `FIXED_SET` accepts a joker only with two equal cards.
+- `findValidCardSetInHand(hand, mode)` returns the first valid set for the mode, or `null`.
+- `getCardTradeBonus(mode, tradesCount, cards)` returns the value of the next trade: the global scale for `ASCENDING`, the set value for `FIXED_SET` (artillery 4, infantry 6, cavalry 8, mixed 10, joker 12).
 
 `src/engine/rules/starting-armies.helper.ts`:
 
@@ -129,6 +135,7 @@ These functions live in `src/engine/map/map-graph.helper.ts`.
 - `getRequiredEnemyCapitals(playerCount)` and `hasCapitalVictory(state, playerId)` implement the CAPITAL goal.
 - `countOwnedTerritories(state, playerId, minArmies = 1)` and `isMissionAccomplished(state, graph, playerId)` implement the MISSION goal.
 - These functions read a `VictoryInput`, which a `PlayerViewState` satisfies, so the AI can check its own goal.
+- `findWinner(state, graph)` returns the first living player who meets the goal, the active player first, or `null`.
 
 `src/engine/rules/missions.helper.ts`:
 
@@ -149,7 +156,6 @@ Profiles and heuristics are in `src/engine/ai/ai-bot.ts`.
 
 `computeNextAiCommand(view, graph)` returns one command for the active AI player.
 In a `SETUP_*` phase it delegates to `computeSetupCommand` in `src/engine/ai/ai-setup.ts`.
-Under the MISSION goal it first returns `CLAIM_MISSION_VICTORY` when the mission is fulfilled.
 
 | Profile | Title | Min attack ratio | Min army advantage | Continent focus |
 | --- | --- | --- | --- | --- |
@@ -160,7 +166,7 @@ Under the MISSION goal it first returns `CLAIM_MISSION_VICTORY` when the mission
 
 Heuristics per phase:
 
-- **DEPLOY:** trade the first valid set. Otherwise score territories that still have quota and deploy the most it allows on the best one.
+- **DEPLOY:** trade the first valid set for the card mode, once per turn. Otherwise score the territories and deploy on the best one: the whole pool without a cap, or the most the quota allows under `FRIENDLY_NEIGHBORS`.
 - **Deploy score:** the sum of four terms.
   - 25 if the territory borders an enemy.
   - Continent completion ratio times the profile's continent focus.
@@ -175,7 +181,7 @@ Setup heuristics, in `ai-setup.ts`:
 - **Setup value** of a territory: continent share times the continent focus, plus 4 per own neighbor, plus `12 - continent size`.
 - **GRAB:** claim the free territory with the best setup value.
 - **Capital:** pick the own territory with the fewest enemy neighbors, then the most armies.
-- **MANUAL deployment:** place the whole pool on the best front-line territory, favoring the own capital.
+- **Setup deployment:** place the whole pool on the best front-line territory, favoring the own capital. Under `ROUND_ROBIN_3`, place only the armies left in the 3-army step.
 - **Auction (`computeAiBid`):** raise by 5 while the bid stays under two limits. Returns `null` to stay out.
   - The lot's value: 20 plus its setup value with a continent focus of 40.
   - The budget spread over the territories still needed, plus 10.

@@ -91,81 +91,138 @@
           }
         </h3>
 
-        <div data-part="field-group">
-          <span data-part="field-label">Variante Mappa:</span>
-          <div data-part="variant-buttons">
-            <button
-              type="button"
-              data-part="variant-option"
-              [disabled]="gateway.networkMode() === 'GUEST'"
-              [attr.aria-pressed]="gateway.lobbyMapVariant() === 'RISK_II_48'"
-              (click)="setVariant('RISK_II_48')"
-            >
-              🌍 Risk II Estesa (48 Territori + Rotte Marittime)
-            </button>
-            <button
-              type="button"
-              data-part="variant-option"
-              [disabled]="gateway.networkMode() === 'GUEST'"
-              [attr.aria-pressed]="gateway.lobbyMapVariant() === 'CLASSIC_42'"
-              (click)="setVariant('CLASSIC_42')"
-            >
-              🗺️ Classica (42 Territori)
-            </button>
-          </div>
-        </div>
-
-        <fieldset data-part="settings" [disabled]="gateway.networkMode() === 'GUEST'">
-          <legend data-part="field-label">Regole della partita:</legend>
-          <label>
-            Assegnazione territori
-            <select
-              name="territoryAllocation"
-              [ngModel]="gateway.lobbySettings().territoryAllocation"
-              (ngModelChange)="setSetting('territoryAllocation', $event)"
-            >
-              @for (option of settingOptions.territoryAllocation; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
+        <fieldset data-part="presets" [disabled]="gateway.networkMode() === 'GUEST'">
+          <legend data-part="field-label">Regolamento:</legend>
+          <label for="preset-RISIKO_CLASSIC">
+            <input
+              type="radio"
+              name="rulePreset"
+              id="preset-RISIKO_CLASSIC"
+              value="RISIKO_CLASSIC"
+              [checked]="activePreset() === 'RISIKO_CLASSIC'"
+              (change)="applyPreset('RISIKO_CLASSIC')"
+            />
+            Risiko! classico
           </label>
-          <label>
-            Schieramento iniziale
-            <select
-              name="initialDeployment"
-              [ngModel]="gateway.lobbySettings().initialDeployment"
-              (ngModelChange)="setSetting('initialDeployment', $event)"
-            >
-              @for (option of settingOptions.initialDeployment; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
+          <label for="preset-HOUSE">
+            <input
+              type="radio"
+              name="rulePreset"
+              id="preset-HOUSE"
+              value="HOUSE"
+              [checked]="activePreset() === 'HOUSE'"
+              (change)="applyPreset('HOUSE')"
+            />
+            Regole della casa
           </label>
-          <label>
-            Valore dei tris
-            <select
-              name="cardTradeMode"
-              [ngModel]="gateway.lobbySettings().cardTradeMode"
-              (ngModelChange)="setSetting('cardTradeMode', $event)"
-            >
-              @for (option of settingOptions.cardTradeMode; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
+          <label for="preset-CUSTOM">
+            <input
+              type="radio"
+              name="rulePreset"
+              id="preset-CUSTOM"
+              value="CUSTOM"
+              disabled
+              [checked]="activePreset() === 'CUSTOM'"
+            />
+            Personalizzato
           </label>
-          <label>
-            Obiettivo di vittoria
-            <select
-              name="victoryCondition"
-              [ngModel]="gateway.lobbySettings().victoryCondition"
-              (ngModelChange)="setSetting('victoryCondition', $event)"
-            >
-              @for (option of settingOptions.victoryCondition; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </label>
+          @if (isPlayerCountUnoriginal()) {
+            <p data-part="preset-note" role="note">
+              Il Risiko! originale si gioca da 3 a 6 giocatori.
+            </p>
+          }
         </fieldset>
+
+        <details data-part="advanced">
+          <summary>Impostazioni avanzate</summary>
+          <div data-part="field-group">
+            <span data-part="field-label">Variante Mappa:</span>
+            <div data-part="variant-buttons">
+              <button
+                type="button"
+                data-part="variant-option"
+                [disabled]="gateway.networkMode() === 'GUEST'"
+                [attr.aria-pressed]="gateway.lobbyMapVariant() === 'RISK_II_48'"
+                (click)="setVariant('RISK_II_48')"
+              >
+                🌍 Risk II Estesa (48 Territori + Rotte Marittime)
+              </button>
+              <button
+                type="button"
+                data-part="variant-option"
+                [disabled]="gateway.networkMode() === 'GUEST'"
+                [attr.aria-pressed]="gateway.lobbyMapVariant() === 'CLASSIC_42'"
+                (click)="setVariant('CLASSIC_42')"
+              >
+                🗺️ Classica (42 Territori)
+              </button>
+            </div>
+          </div>
+
+          <fieldset data-part="settings" [disabled]="gateway.networkMode() === 'GUEST'">
+            <legend data-part="field-label">Regole della partita:</legend>
+            <label>
+              Assegnazione territori
+              <select
+                name="territoryAllocation"
+                [ngModel]="gateway.lobbySettings().territoryAllocation"
+                (ngModelChange)="setSetting('territoryAllocation', $event)"
+              >
+                @for (option of settingOptions.territoryAllocation; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Schieramento iniziale
+              <select
+                name="initialDeployment"
+                [ngModel]="gateway.lobbySettings().initialDeployment"
+                (ngModelChange)="setSetting('initialDeployment', $event)"
+              >
+                @for (option of settingOptions.initialDeployment; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Limite rinforzi per territorio
+              <select
+                name="deployCap"
+                [ngModel]="gateway.lobbySettings().deployCap"
+                (ngModelChange)="setSetting('deployCap', $event)"
+              >
+                @for (option of settingOptions.deployCap; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Valore dei tris
+              <select
+                name="cardTradeMode"
+                [ngModel]="gateway.lobbySettings().cardTradeMode"
+                (ngModelChange)="setSetting('cardTradeMode', $event)"
+              >
+                @for (option of settingOptions.cardTradeMode; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Obiettivo di vittoria
+              <select
+                name="victoryCondition"
+                [ngModel]="gateway.lobbySettings().victoryCondition"
+                (ngModelChange)="setSetting('victoryCondition', $event)"
+              >
+                @for (option of settingOptions.victoryCondition; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+          </fieldset>
+        </details>
 
         <div data-part="players-header">
           <span>Slot Giocatori ({{ gateway.lobbySlots().length }}/{{ maxPlayers }})</span>

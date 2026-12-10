@@ -111,6 +111,67 @@ describe('RiskEngine determinism', () => {
 });
 
 describe('RiskEngine card trades', () => {
+  function engineWithTwoSets(): RiskEngine {
+    return craftState({ alaska: { ownerId: 'p1', armies: 3 } }, (s) => {
+      s.phase = 'DEPLOY';
+      s.players[0].reinforcementsAvailable = 3;
+      s.players[0].cards = [
+        card('i1', null, 'INFANTRY'),
+        card('i2', null, 'INFANTRY'),
+        card('i3', null, 'INFANTRY'),
+        card('k1', null, 'CAVALRY'),
+        card('k2', null, 'CAVALRY'),
+        card('k3', null, 'CAVALRY'),
+      ];
+    });
+  }
+
+  it('refuses a second set in the same turn (D7)', () => {
+    const engine = engineWithTwoSets();
+
+    const first = engine.dispatch({ type: 'TRADE_CARDS', playerId: 'p1', cardIds: ['i1', 'i2', 'i3'] });
+    expect(first.success).toBe(true);
+    expect(first.state.setTradedThisTurn).toBe(true);
+
+    const second = engine.dispatch({
+      type: 'TRADE_CARDS',
+      playerId: 'p1',
+      cardIds: ['k1', 'k2', 'k3'],
+    });
+    expect(second.success).toBe(false);
+    expect(second.state.players[0].cards).toHaveLength(3);
+  });
+
+  it('allows a new set on the next turn of the same player (D7)', () => {
+    const engine = engineWithTwoSets();
+    engine.dispatch({ type: 'TRADE_CARDS', playerId: 'p1', cardIds: ['i1', 'i2', 'i3'] });
+
+    const state = engine.getFullState();
+    state.phase = 'FORTIFY';
+    const next = new RiskEngine(state);
+    next.dispatch({ type: 'END_TURN', playerId: 'p1' });
+    expect(next.getFullState().setTradedThisTurn).toBe(false);
+  });
+
+  it('loads an old save without setTradedThisTurn as false', () => {
+    const state = engineWithTwoSets().getFullState() as Partial<FullGameState>;
+    delete state.setTradedThisTurn;
+
+    expect(new RiskEngine(state as FullGameState).getFullState().setTradedThisTurn).toBe(false);
+  });
+
+  it('lets a player deploy with 6 cards in hand (D8)', () => {
+    const res = engineWithTwoSets().dispatch({
+      type: 'DEPLOY_ARMIES',
+      playerId: 'p1',
+      territoryId: 'alaska',
+      armies: 1,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.state.players[0].cards).toHaveLength(6);
+  });
+
   it('adds +2 armies on every traded card whose territory the player owns', () => {
     const engine = craftState(
       {
@@ -179,54 +240,25 @@ describe('RiskEngine elimination', () => {
     card('m3', 'quebec', 'INFANTRY'),
   ];
 
-  it('forces a trade when inherited cards bring the hand to 6 or more', () => {
+  it('keeps attacking when inherited cards bring the hand to 6 or more (D14)', () => {
     const e = engineBeforeElimination(threeInfantry);
     const res = eliminateP3(e);
 
     expect(res.state.players[2].isEliminated).toBe(true);
     expect(res.state.players[0].cards).toHaveLength(6);
-    expect(res.state.phase).toBe('DEPLOY');
-
-    const blockedAttack = e.dispatch({
-      type: 'ATTACK',
-      playerId: 'p1',
-      fromId: 'northwest_territory',
-      toId: 'greenland',
-      mode: 'BLITZ',
-    });
-    expect(blockedAttack.success).toBe(false);
-
-    const blockedDeploy = e.dispatch({
-      type: 'DEPLOY_ARMIES',
-      playerId: 'p1',
-      territoryId: 'alaska',
-      armies: 1,
-    });
-    expect(blockedDeploy.success).toBe(false);
-  });
-
-  it('returns to the attack phase once the forced trade armies are placed', () => {
-    const e = engineBeforeElimination(threeInfantry);
-    eliminateP3(e);
+    expect(res.state.phase).toBe('ATTACK');
 
     const trade = e.dispatch({ type: 'TRADE_CARDS', playerId: 'p1', cardIds: ['m1', 'm2', 'm3'] });
-    expect(trade.success).toBe(true);
-    expect(trade.state.players[0].cards).toHaveLength(3);
+    expect(trade.success).toBe(false);
+  });
 
-    // The house deploy cap (1 + friendly neighbors) spreads the armies over both territories.
-    let state = trade.state;
-    for (let i = 0; i < 10 && state.phase === 'DEPLOY'; i++) {
-      const territoryId = i % 2 === 0 ? 'alaska' : 'northwest_territory';
-      state = e.dispatch({
-        type: 'DEPLOY_ARMIES',
-        playerId: 'p1',
-        territoryId,
-        armies: state.players[0].reinforcementsAvailable,
-      }).state;
-    }
+  it('keeps attacking when an elimination brings the hand to 7 cards (D14)', () => {
+    const res = eliminateP3(
+      engineBeforeElimination([...threeInfantry, card('m4', 'peru', 'CAVALRY')]),
+    );
 
-    expect(state.phase).toBe('ATTACK');
-    expect(state.players[0].reinforcementsAvailable).toBe(0);
+    expect(res.state.players[0].cards).toHaveLength(7);
+    expect(res.state.phase).toBe('ATTACK');
   });
 
   it('keeps attacking when the inherited hand stays under 6 cards', () => {

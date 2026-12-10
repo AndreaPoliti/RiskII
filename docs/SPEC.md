@@ -144,23 +144,30 @@ Quando l'opzione `extraTerritories` è attiva, il grafo delle adiacenze viene es
 
 ### 4.1 Parametri Stanza (`GameSettings`)
 
-L'Host può configurare fino a **8 giocatori** (umani o Generali IA) e personalizzare i seguenti parametri:
+L'Host può configurare fino a **8 giocatori** (umani o Generali IA) e personalizzare i seguenti parametri.
+La lobby parte dal preset `RISIKO_CLASSIC` (regole del Risiko! originale, 42 territori) e offre anche il preset della casa (48 territori, regole di ADR 006 e 007).
+Un preset compila solo mappa e parametri: il motore legge i singoli parametri. Se i valori non corrispondono a nessun preset la lobby mostra "Personalizzato" ([RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md), D1 e D19).
+Il primo giocatore è estratto dal seed con un flusso PRNG separato, che non consuma il flusso principale. Apre l'assegnazione `GRAB`, la scelta delle capitali, lo schieramento iniziale e il primo turno; il contatore dei turni cresce quando il gioco torna a lui (D9).
 
 1. **Modalità di Gioco (`gameMode`):** `'CLASSIC'` | `'SAME_TIME'`.
 2. **Territori Aggiuntivi (`extraTerritories`):** `'NONE'` (42 territori), `'ALL'` (48 territori), o selezione custom dei 6 territori extra.
 3. **Assegnazione Iniziale Territori (`territoryAllocation`):**
-   - `'RANDOM'`: I territori vengono distribuiti equamente a caso dal motore.
+   - `'RANDOM'`: I territori vengono distribuiti a caso dal motore, nell'ordine di turno a partire dal primo giocatore: se la divisione non è esatta, i territori in più vanno ai primi giocatori del turno.
    - `'GRAB'`: I giocatori scelgono a turno un territorio libero finché la mappa non è completa.
    - `'ELECTION'` _(Esclusiva Risk II)_: Ogni giocatore riceve un budget di $1000$ punti offerta. I territori vengono battuti all'asta **pubblicamente**, uno alla volta e in ordine casuale (PRNG), partendo da un'offerta di $0$: tutti vedono in ogni momento chi sta vincendo e a quanti punti. Ogni giocatore può rilanciare di $+5$ o $+10$ punti sull'offerta corrente (entro il proprio budget residuo; chi è già in testa non rilancia su sé stesso). Ogni lotto dura al massimo $1$ minuto: se nessuno rilancia per $5$ secondi, parte un conto alla rovescia visibile di $5$ secondi al termine del quale il lotto viene aggiudicato al miglior offerente, che paga la propria offerta. Un lotto senza offerte viene rimesso in coda una sola volta; se resta invenduto, va al giocatore con meno territori (pareggi risolti dal PRNG). I punti non spesi **non** danno armate bonus. L'orologio dell'asta è gestito dall'Host, che invia il comando `CLOSE_AUCTION_LOT`.
-4. **Schieramento Iniziale Armate (`initialDeployment`):** `'AUTOMATIC'` (distribuite dal motore) | `'MANUAL'` (a turno, ogni giocatore piazza sui propri territori tutta la dotazione residua, senza limite per territorio).
-5. **Valore Scambio Carte (`cardTradeMode`):**
-   - `'ASCENDING'` (Crescente globale): Il $1^\circ$ tris vale $4$, il $2^\circ$ vale $6$, poi $8, 10, 12, 15, 20, 25, \dots$ ($+5$ per ogni tris successivo al sesto).
-   - `'FIXED_SET'` (Valore fisso per combinazione): Tre Fanti $= 4$, Tre Cavalli $= 6$, Tre Cannoni $= 8$, Uno per tipo (o con Jolly) $= 10$.
-6. **Obiettivo di Vittoria (`victoryCondition`):**
+4. **Schieramento Iniziale Armate (`initialDeployment`):**
+   - `'AUTOMATIC'`: distribuite dal motore.
+   - `'MANUAL'`: a turno, ogni giocatore piazza sui propri territori tutta la dotazione residua, senza limite per territorio.
+   - `'ROUND_ROBIN_3'` _(Risiko! originale)_: a turno, ogni giocatore piazza fino a $3$ armate, anche in più comandi, poi passa al giocatore successivo che ha ancora armate. L'ultimo giro può essere più corto di $3$ (D4).
+5. **Limite Rinforzi per Territorio (`deployCap`):** `'NONE'` (nessun limite, Risiko! originale) | `'FRIENDLY_NEIGHBORS'` (al massimo $1 + N_{\text{amici}}$ armate per territorio per turno, house rule di 5.1). I salvataggi senza questo campo usano `'FRIENDLY_NEIGHBORS'` (D3).
+6. **Valore Scambio Carte (`cardTradeMode`):**
+   - `'ASCENDING'` (Crescente globale): Il $1^\circ$ tris vale $4$, il $2^\circ$ vale $6$, poi $8, 10, 12, 15, 20, 25, \dots$ ($+5$ per ogni tris successivo al sesto). Vale ogni tris con almeno un Jolly.
+   - `'FIXED_SET'` (tabella del Risiko! originale, D5): Tre Cannoni $= 4$, Tre Fanti $= 6$, Tre Cavalli $= 8$, Uno per tipo $= 10$, Jolly e due carte uguali $= 12$. Un Jolly con due carte diverse, o due Jolly, non formano un tris valido.
+7. **Obiettivo di Vittoria (`victoryCondition`):** ogni obiettivo chiude la partita appena è raggiunto, dopo qualsiasi comando fuori dal setup. Se più giocatori lo raggiungono insieme vince il giocatore di turno, poi gli altri in ordine di posto (D15).
    - `'DOMINATION_100'`: Conquistare tutti i 42/48 territori.
-   - `'DOMINATION_80'`: Controllare l'$80\%$ della mappa a fine turno/round ($34$ su $42$ territori, oppure $38$ su $48$ territori).
-   - `'DOMINATION_60'`: Controllare il $60\%$ della mappa a fine turno/round ($25$ su $42$ territori, oppure $33$ su $48$ territori).
-   - `'MISSION'` _(Obiettivi Segreti)_: Ogni giocatore pesca una carta missione segreta da un mazzo misto: coppie di continenti (con o senza un terzo continente a scelta), numero di territori (24 su 42, oppure 18 con almeno 2 armate ciascuno, scalati sulla mappa a 48) ed eliminazione di un avversario (es. _"Elimina l'armata Rossa; se sei tu o se viene eliminata da altri, conquista il $60%$ della mappa"_). Quando il requisito è soddisfatto, il pulsante **Mission** si attiva e il giocatore reclama la vittoria con `CLAIM_MISSION_VICTORY`.
+   - `'DOMINATION_80'`: Controllare l'$80\%$ della mappa ($34$ su $42$ territori, oppure $38$ su $48$ territori).
+   - `'DOMINATION_60'`: Controllare il $60\%$ della mappa ($25$ su $42$ territori, oppure $33$ su $48$ territori).
+   - `'MISSION'` _(Obiettivi Segreti)_: Ogni giocatore pesca una carta missione segreta da un mazzo misto: coppie di continenti (con o senza un terzo continente a scelta), numero di territori (24 su 42, oppure 18 con almeno 2 armate ciascuno, scalati sulla mappa a 48) ed eliminazione di un avversario (es. _"Elimina l'armata Rossa; se sei tu o se viene eliminata da altri, conquista il $60%$ della mappa"_). Quando il requisito è soddisfatto il motore dichiara la vittoria da solo: non esiste un comando di rivendicazione.
    - `'CAPITAL'`: Ogni giocatore sceglie segretamente la propria Capitale iniziale tra i propri territori; le Capitali vengono rivelate quando tutti hanno scelto. Per vincere occorre mantenere la propria Capitale e controllare $N$ Capitali nemiche: tutte con 2-3 giocatori, $2$ con 4, $3$ con 5-6, $4$ con 7-8.
 
 ### 4.2 Dotazione Iniziale di Armate
@@ -183,12 +190,12 @@ In modalità Classica, i giocatori agiscono uno alla volta secondo un ordine tur
 
 ### 5.1 Fase 1: Rinforzo (`CLASSIC_REINFORCE`)
 
-1. **Calcolo Armate Base (house rule Risk II, [ADR 006](adr/006-apply-risk-ii-house-rules-for-reinforcements-and-tactical-moves.md)):** Il giocatore riceve un numero di armate pari a:
-   $$R_{\text{base}} = \max\left(3, \left\lfloor \frac{T_{\text{owned}} + E_{\text{max}}}{3} \right\rfloor\right) + \sum_{c \in C_{\text{owned}}} \text{Bonus}(c)$$
-   dove $T_{\text{owned}}$ è il numero di territori posseduti all'inizio del turno, $E_{\text{max}}$ la dimensione del più grande gruppo di territori posseduti e connessi tra loro (impero connesso) e $C_{\text{owned}}$ i continenti posseduti interamente.
-2. **Scambio Carte:** Se il giocatore possiede un tris valido di carte (3 simboli uguali, 3 simboli diversi, oppure 2 carte + 1 Jolly), può scambiarle per armate aggiuntive. Se il giocatore possiede almeno $5$ carte in mano, lo scambio è **obbligatorio** prima di poter attaccare.
+1. **Calcolo Armate Base (Risiko! originale, D2):** Il giocatore riceve un numero di armate pari a:
+   $$R_{\text{base}} = \max\left(1, \left\lfloor \frac{T_{\text{owned}}}{3} \right\rfloor\right) + \sum_{c \in C_{\text{owned}}} \text{Bonus}(c)$$
+   dove $T_{\text{owned}}$ è il numero di territori posseduti all'inizio del turno e $C_{\text{owned}}$ i continenti posseduti interamente. La formula vale per ogni preset.
+2. **Scambio Carte:** Se il giocatore possiede un tris valido per il `cardTradeMode` della partita (vedi 4.1), può scambiarlo per armate aggiuntive. Si scambia **al massimo un tris per turno** (D7) e lo scambio non è mai obbligatorio: non esiste un limite di carte in mano (D8).
 3. **Bonus Territorio Carta:** Per **ogni** carta del tris scambiato che raffigura un territorio attualmente posseduto dal giocatore, vengono aggiunte $+2$ armate direttamente su quel territorio. Queste armate non passano dal pool e non contano nel limite di piazzamento.
-4. **Piazzamento (house rule Risk II):** Il giocatore distribuisce tutte le armate del proprio pool sui territori che controlla, ma ogni territorio può ricevere al massimo $1 + N_{\text{amici}}$ armate per turno, dove $N_{\text{amici}}$ è il numero di territori confinanti posseduti dal giocatore. Se tutti i territori hanno esaurito la propria quota e restano armate nel pool, il limite decade.
+4. **Piazzamento:** Il giocatore distribuisce tutte le armate del proprio pool sui territori che controlla. Con `deployCap: 'NONE'` non c'è limite per territorio. Con `deployCap: 'FRIENDLY_NEIGHBORS'` (house rule Risk II) ogni territorio può ricevere al massimo $1 + N_{\text{amici}}$ armate per turno, dove $N_{\text{amici}}$ è il numero di territori confinanti posseduti dal giocatore. Se tutti i territori hanno esaurito la propria quota e restano armate nel pool, il limite decade.
 
 ### 5.2 Fase 2: Attacco (`CLASSIC_ATTACK`)
 
@@ -199,7 +206,7 @@ In modalità Classica, i giocatori agiscono uno alla volta secondo un ordine tur
    - I dadi vengono ordinati in modo decrescente ($A_1 \ge A_2 \ge A_3$ e $D_1 \ge D_2 \ge D_3$). Si confrontano le coppie $(A_i, D_i)$ fino al minimo tra il numero di dadi dell'attaccante e quello del difensore.
    - Per ogni coppia: se $A_i > D_i$, il difensore perde $1$ armata; se $A_i \le D_i$, l'attaccante perde $1$ armata (i pareggi favoriscono sempre la difesa).
 3. **Conquista e Occupazione:** Se le armate del difensore scendono a $0$, l'attaccante conquista il territorio e deve spostarvi un numero di armate compreso tra il numero di dadi usati nell'ultimo tiro e $A_{\text{origine}} - 1$.
-4. **Eliminazione Giocatore:** Se un giocatore perde il suo ultimo territorio, viene eliminato dalla partita. L'attaccante che lo ha eliminato eredita immediatamente tutte le sue carte Risk. Se questo porta la mano dell'attaccante a $\ge 6$ carte, deve effettuare immediatamente degli scambi fino a scendere sotto 5 carte e piazzare i relativi rinforzi prima di proseguire la fase di attacco. Il motore torna alla fase `DEPLOY` dopo l'occupazione: la regola delle 5 carte impone gli scambi e, piazzate tutte le armate, il turno riprende dalla fase di attacco.
+4. **Eliminazione Giocatore:** Se un giocatore perde il suo ultimo territorio, viene eliminato dalla partita. L'attaccante che lo ha eliminato eredita tutte le sue carte Risk, che entrano nella mano per il turno successivo: nessuno scambio immediato o forzato, e la fase di attacco prosegue qualunque sia il numero di carte (D14).
 
 ### 5.3 Fase 3: Movimento Tattico (`CLASSIC_TACTICAL_MOVE`)
 
@@ -382,6 +389,9 @@ export interface FullGameState {
   deck: RiskCard[];
   discardPile: RiskCard[];
   setsTradedCount: number;
+  setTradedThisTurn: boolean; // Un solo tris per turno (D7)
+  firstPlayerIndex: number; // Primo giocatore estratto dal seed (D9)
+  setupPlacedThisTurn: number; // Armate piazzate nel passo corrente di ROUND_ROBIN_3 (D4)
   alliances: Record<string, Record<string, AllianceLevel>>; // playerA -> playerB -> level
   pendingReinforcements: Record<string, Record<string, number>>; // playerId -> territoryId -> armies
   plannedOrders: Record<string, PlannedAttackOrder[]>; // playerId -> ordini segreti
@@ -427,7 +437,6 @@ export type GameCommand =
   | { type: 'PLACE_BID'; playerId: string; raise: 5 | 10 }
   | { type: 'CLOSE_AUCTION_LOT'; playerId: string } // inviato solo dall'orologio dell'Host
   | { type: 'CHOOSE_CAPITAL'; playerId: string; territoryId: string }
-  | { type: 'CLAIM_MISSION_VICTORY'; playerId: string }
   | { type: 'TRADE_CARDS'; playerId: string; cardIds: [string, string, string] }
   | { type: 'PLACE_REINFORCEMENT'; playerId: string; territoryId: string; armies: number }
   | { type: 'PROPOSE_ALLIANCE'; playerId: string; targetPlayerId: string; level: AllianceLevel }
@@ -457,7 +466,6 @@ export type GameCommand =
       toId: string;
       armies: number;
     }
-  | { type: 'CLAIM_MISSION_VICTORY'; playerId: string }
   | { type: 'COMMIT_PHASE'; playerId: string };
 ```
 

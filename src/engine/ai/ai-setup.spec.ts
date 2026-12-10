@@ -32,6 +32,25 @@ function playSetup(engine: RiskEngine, maxSteps = 500): void {
 }
 
 describe('AI setup moves', () => {
+  it('places at most the armies left in the 3-army step under ROUND_ROBIN_3 (D4)', () => {
+    const engine = newGame({ initialDeployment: 'ROUND_ROBIN_3' });
+
+    for (let i = 0; i < 500 && engine.getFullState().phase === 'SETUP_DEPLOYMENT'; i++) {
+      const state = engine.getFullState();
+      const active = state.players[state.activePlayerIndex];
+      const command = computeNextAiCommand(engine.getPlayerView(active.id), engine.getMapGraph());
+
+      expect(command.type).toBe('DEPLOY_ARMIES');
+      if (command.type === 'DEPLOY_ARMIES') {
+        expect(command.armies).toBeLessThanOrEqual(3 - state.setupPlacedThisTurn);
+        expect(command.armies).toBeLessThanOrEqual(active.reinforcementsAvailable);
+      }
+      expect(engine.dispatch(command).error).toBeUndefined();
+    }
+
+    expect(engine.getFullState().phase).toBe('DEPLOY');
+  });
+
   it('grabs territories, places the manual pool and picks capitals', () => {
     const engine = newGame({
       territoryAllocation: 'GRAB',
@@ -65,15 +84,5 @@ describe('AI setup moves', () => {
     expect(state.phase).toBe('DEPLOY');
     const owners = new Set(Object.values(state.territories).map((t) => t.ownerId));
     expect(owners.size).toBeGreaterThan(1);
-  });
-
-  it('claims a fulfilled mission instead of playing on', () => {
-    const state = newGame({ victoryCondition: 'MISSION' }).getFullState();
-    state.missions = { p1: { id: 'm', kind: 'TERRITORIES', count: 1, minArmies: 1 } };
-    const engine = new RiskEngine(state);
-
-    const command = computeNextAiCommand(engine.getPlayerView('p1'), engine.getMapGraph());
-
-    expect(command.type).toBe('CLAIM_MISSION_VICTORY');
   });
 });

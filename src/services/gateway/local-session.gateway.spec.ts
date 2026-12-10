@@ -146,7 +146,14 @@ describe('LocalSessionGateway P2P security', () => {
     const hostSecret = becomeHost(gateway);
     const conn = connectGuest(gateway);
     conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+    // A fixed seed whose first player is p1.
+    const seedSpy = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      (array as Uint32Array)[0] = 5;
+      return array;
+    });
     gateway.startNewGame();
+    seedSpy.mockRestore();
+    expect(gateway.state().activePlayerIndex).toBe(0);
     const before = JSON.stringify(gateway.state().territories);
 
     // The guest replays the host secret to act as p1, whose turn it is.
@@ -367,6 +374,17 @@ describe('LocalSessionGateway game settings', () => {
     conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
 
     expect(conn.last('LOBBY_SYNC').settings.victoryCondition).toBe('MISSION');
+  });
+
+  it('sends the deploy cap to guests in LOBBY_SYNC', () => {
+    const gateway = createGateway();
+    becomeHost(gateway);
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, deployCap: 'NONE' });
+    const conn = connectGuest(gateway);
+
+    conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+
+    expect(conn.last('LOBBY_SYNC').settings.deployCap).toBe('NONE');
   });
 });
 

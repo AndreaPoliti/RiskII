@@ -62,6 +62,7 @@ pnpm watch                    # development build in watch mode
 | [docs/PERSISTENCE-AND-PWA.md](docs/PERSISTENCE-AND-PWA.md) | Saves, IndexedDB schema, service worker and install. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Toolchain, tests, hooks, releases and deployment. |
 | [docs/SPEC-GAP-ANALYSIS.md](docs/SPEC-GAP-ANALYSIS.md) | Roadmap status, rule differences and known issues. |
+| [docs/RISIKO-ALIGNMENT.md](docs/RISIKO-ALIGNMENT.md) | Every feature compared with the original Risiko! rules, and the decisions taken. |
 | [docs/adr/](docs/adr/) | Architecture decision records. |
 | [docs/plans/](docs/plans/) | Development plans. |
 

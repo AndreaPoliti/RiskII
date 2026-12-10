@@ -3,7 +3,6 @@ import { MapGraph, TerritoryId } from '@engine/map/map.models';
 import { AiGeneralId, GameCommand, PlayerViewState } from '@engine/models/game.models';
 import { findValidCardSetInHand } from '@engine/rules/cards.helper';
 import { getTerritoryDeployQuota } from '@engine/rules/reinforcements.helper';
-import { isMissionAccomplished } from '@engine/rules/victory.helper';
 import { computeSetupCommand } from './ai-setup';
 
 export interface AiPersonalityProfile {
@@ -53,20 +52,15 @@ export function computeNextAiCommand(state: PlayerViewState, graph: MapGraph): G
     return computeSetupCommand(state, graph, aiPlayer.id, profile.continentFocusBonus);
   }
 
-  if (
-    state.settings.victoryCondition === 'MISSION' &&
-    isMissionAccomplished(state, graph, aiPlayer.id)
-  ) {
-    return { type: 'CLAIM_MISSION_VICTORY', playerId: aiPlayer.id };
-  }
-
   const myTerritories = graph.territoryList.filter(
     (t) => state.territories[t.id].ownerId === aiPlayer.id,
   );
 
-  // ================= 1. FASE DEPLOY (Con limite 1 + confinanti controllati) =================
+  // ================= 1. DEPLOY =================
   if (state.phase === 'DEPLOY') {
-    const validSet = findValidCardSetInHand(aiPlayer.cards);
+    const validSet = state.setTradedThisTurn
+      ? null
+      : findValidCardSetInHand(aiPlayer.cards, state.settings.cardTradeMode);
     if (validSet) {
       return {
         type: 'TRADE_CARDS',
@@ -75,18 +69,21 @@ export function computeNextAiCommand(state: PlayerViewState, graph: MapGraph): G
       };
     }
 
-    // Filtra solo i territori che hanno ancora quota disponibile in questo turno
+    // Under FRIENDLY_NEIGHBORS only territories with quota left this turn are eligible.
+    const capped = state.settings.deployCap === 'FRIENDLY_NEIGHBORS';
     const eligibleTerritories = myTerritories
       .map((node) => ({
         node,
-        quota: getTerritoryDeployQuota(
-          graph,
-          state.territories,
-          state.deployedThisTurn,
-          node.id,
-          aiPlayer.id,
-          aiPlayer.reinforcementsAvailable,
-        ),
+        quota: capped
+          ? getTerritoryDeployQuota(
+              graph,
+              state.territories,
+              state.deployedThisTurn,
+              node.id,
+              aiPlayer.id,
+              aiPlayer.reinforcementsAvailable,
+            )
+          : { remainingAllowed: aiPlayer.reinforcementsAvailable },
       }))
       .filter((item) => item.quota.remainingAllowed > 0);
 

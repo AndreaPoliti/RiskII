@@ -8,7 +8,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | New Classic match for 2 to 8 players, on the 42 or 48 territory map, with the `GameSettings` of SPEC 4.1: RANDOM, GRAB or ELECTION allocation, AUTOMATIC or MANUAL deployment, ASCENDING or FIXED_SET trades, and five victory goals. |
+| In scope | New Classic match for 2 to 8 players, on the 42 or 48 territory map, with the `GameSettings` of SPEC 4.1: RANDOM, GRAB or ELECTION allocation, AUTOMATIC, MANUAL or ROUND_ROBIN_3 deployment, a deploy cap or none, ASCENDING or FIXED_SET trades, and five victory goals. |
 | Out of scope | Same-Time mode (`gameMode`), a custom choice of the six extra islands. |
 | Entry points | `RiskEngine.createNewGame`, `LocalSessionGateway.startNewGame`, lobby button "Avvia Nuova Partita". |
 | Files | `src/engine/risk-engine.ts`, `src/engine/rules/setup.helper.ts`, `src/engine/rules/starting-armies.helper.ts`, `src/services/gateway/local-session.gateway.ts`, `components/election-auction/`. |
@@ -21,8 +21,11 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 - CAPITAL victory adds `SETUP_CAPITAL`: each player picks a secret capital, revealed once all have chosen.
 - AUTOMATIC deployment drops remaining armies one by one on random owned territories.
   MANUAL deployment adds `SETUP_DEPLOYMENT`: each player places the whole remaining pool in turn, with no per-territory cap.
+  ROUND_ROBIN_3 also uses `SETUP_DEPLOYMENT`, but each player places up to 3 armies, then the next player with armies left places.
+- The first player is drawn from the seed in a separate PRNG stream and stored in `firstPlayerIndex`.
+  GRAB claims, the capital choice, setup deployment and turn 1 start from this player.
 - MISSION victory deals one secret mission per player at creation.
-- The deck is created and shuffled, and the first living player gets reinforcements for turn 1.
+- The deck is created and shuffled, and the first player gets reinforcements for turn 1.
 - The game id is `risik2-<seed>`. The gateway draws the seed from `crypto.getRandomValues`.
 
 ## 2. Map and territory graph
@@ -35,33 +38,36 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 - `buildMapGraph('CLASSIC_42')` drops the six `isRisk2Exclusive` territories and prunes their edges.
 - `validateGraphSymmetry` reports one-way edges. A test checks that both variants have none.
-- `getLargestConnectedEmpireSize` finds the biggest connected group of owned territories with BFS.
 
 ## 3. Reinforcement phase (`DEPLOY`)
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Army count at turn start, deploy on own territories, per-territory turn cap, breakdown display. |
+| In scope | Army count at turn start, deploy on own territories, optional per-territory turn cap. |
 | Out of scope | Hidden simultaneous placement (Same-Time mode). |
-| UI | Click an own territory, pick an amount with the slider, press "Piazza" or "Max". Badges show `deployed/max`. |
+| UI | Click an own territory, pick an amount with the slider, press "Piazza" or "Max". Under the cap, badges show `deployed/max`. |
 | Files | `rules/reinforcements.helper.ts`, `risk-engine.ts` (`handleDeploy`), `map-board.ts`. |
 
-- The turn total uses owned territories, the largest connected empire and full continents.
-- Each territory accepts at most `1 + friendly neighbors` armies per turn.
-- If every owned territory is capped while armies remain, the cap is lifted.
+- The turn total is `max(1, floor(owned / 3))` plus full continents.
+- With `deployCap: 'NONE'` the whole pool can go on one territory in one command.
+- With `deployCap: 'FRIENDLY_NEIGHBORS'` each territory accepts at most `1 + friendly neighbors` armies per turn.
+  If every owned territory is capped while armies remain, the cap is lifted.
 - When the pool reaches zero, the phase moves to `ATTACK` automatically.
-- A player with 5 or more cards cannot deploy until a set is traded.
+- Holding many cards never blocks a deploy: there is no forced trade.
 
 ## 4. Card trading
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | 1 card per map territory plus 2 jokers, sets of three, `ASCENDING` or `FIXED_SET` values, +2 bonus on each owned card territory, forced trade at 5 cards and after inheriting 6 or more. |
+| In scope | 1 card per map territory plus 2 jokers, sets of three, `ASCENDING` or `FIXED_SET` values, +2 bonus on each owned card territory, one set per turn. |
 | Out of scope | Manual card choice in the UI. |
 | Files | `rules/cards.helper.ts`, `risk-engine.ts` (`handleTradeCards`). |
 
-- A valid set is three equal symbols, three different symbols, or any set with a joker.
-- Trading is allowed only in `DEPLOY` and adds armies to the reinforcement pool.
+- A valid set is three equal symbols or three different symbols. `ASCENDING` also accepts any set with a joker.
+  `FIXED_SET` accepts only one joker with two equal cards.
+- `FIXED_SET` pays artillery 4, infantry 6, cavalry 8, one of each 10, joker and two equal 12.
+- Trading is allowed only in `DEPLOY`, once per turn, and adds armies to the reinforcement pool.
+  After a set the "Gioca Tris" button stays disabled until the next turn.
 - Traded cards go to the discard pile, which is reshuffled when the deck runs out.
 - The UI offers the first valid set found in hand through the "Gioca Tris" button.
 - The HUD shows the value of the next trade.
@@ -79,7 +85,6 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 - BLITZ repeats rounds until the defender is wiped out or the attacker has 1 army left.
 - Every attack produces a `CombatReport` with rolls, duels, losses and rounds fought.
 - On conquest the territory changes owner and the minimum occupying force moves in.
-- Under the CAPITAL goal, every conquest checks the capital victory.
 
 ## 6. Occupation (`OCCUPY`)
 
@@ -90,8 +95,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Files | `risk-engine.ts` (`handleOccupy`), combat modal and bottom panel in `map-board.html`. |
 
 - If more armies than the minimum could move, the phase becomes `OCCUPY`.
-- `OCCUPY_TERRITORY` moves 0 to `maxArmies` extra armies, then the phase returns to `ATTACK`.
-  It returns to `DEPLOY` instead when inherited cards brought the hand to 6 or more.
+- `OCCUPY_TERRITORY` moves 0 to `maxArmies` extra armies, then the phase returns to `ATTACK`, whatever the hand size.
 - The AI moves 70 percent of the maximum if the source still borders an enemy, otherwise all.
 
 ## 7. Tactical move (`FORTIFY`)
@@ -109,13 +113,12 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Domination check, card draw after at least one conquest, next living player, turn counter, new reinforcements. |
+| In scope | Card draw after at least one conquest, next living player, turn counter, new reinforcements. |
 | Out of scope | Round-based simultaneous turns. |
 | Files | `risk-engine.ts` (`handleEndTurn`, `drawCardForPlayer`). |
 
 - `END_TURN` is refused during the setup phases, `DEPLOY` and `OCCUPY`. It is allowed from `ATTACK` and `FORTIFY`.
-- Under a domination goal, a player who holds the threshold at `END_TURN` wins before drawing.
-- The turn number increases when play wraps back to player index 0.
+- The turn number increases when play steps back onto the first player (`firstPlayerIndex`).
 
 ## 9. Elimination and victory
 
@@ -123,11 +126,13 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | --- | --- |
 | In scope | Elimination on the loss of the last territory, card transfer, and the five SPEC 4.1 goals: 100, 80 and 60 percent domination, secret missions, capitals. |
 | Out of scope | Tournament scoring and the hall of fame. |
-| Files | `risk-engine.ts` (`checkPlayerElimination`, `handleClaimMissionVictory`), `rules/victory.helper.ts`, `rules/missions.helper.ts`. |
+| Files | `risk-engine.ts` (`checkPlayerElimination`, `declareImmediateWinner`), `rules/victory.helper.ts` (`findWinner`), `rules/missions.helper.ts`. |
 
-- The conqueror receives all cards of the eliminated player, and `eliminatedBy` records who took the last territory.
+- The conqueror receives all cards of the eliminated player for the next turn, and `eliminatedBy` records who took the last territory.
 - When one player is left, `winnerId` is set and the phase becomes `GAME_OVER`, whatever the goal.
-- MISSION: the mission panel shows the viewer's mission and a "Rivendica vittoria" button that sends `CLAIM_MISSION_VICTORY`.
+- Every goal ends the match as soon as it is met, after any successful command outside the setup.
+  `findWinner` checks the active player first, then the others in seat order.
+- MISSION: the mission panel shows the viewer's mission. There is no claim button: the engine detects the win.
 - CAPITAL: a mark shows revealed capitals and the viewer's own pending choice.
 - The HUD shows the victory goal. At `GAME_OVER` the bottom panel offers a button to start a new game.
 
@@ -135,12 +140,14 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Four profiles (CAMPBELL, VAUBAN, MARLBOROUGH, NAPOLEON), one command per step, every Classic phase and setup step, auction bids, mission claims. |
+| In scope | Four profiles (CAMPBELL, VAUBAN, MARLBOROUGH, NAPOLEON), one command per step, every Classic phase and setup step, auction bids. |
 | Out of scope | The 16 historical generals of SPEC, Web Worker execution, diplomacy, memory of grudges. |
 | Files | `src/engine/ai/ai-bot.ts`, `src/engine/ai/ai-setup.ts`, `LocalSessionGateway.scheduleAiIfNeeded`, `LocalSessionGateway.placeAiBid`. |
 
 - The gateway runs one AI command every 350 ms while an AI player is active. The AI reads only its own view.
 - If an AI command fails, the gateway forces `END_TURN` for that AI.
+- The AI trades at most one set per turn, deploys its whole pool at once without a cap,
+  and places at most the armies left in the 3-army step under ROUND_ROBIN_3.
 - During the ELECTION auction the AI generals bid +5 in rotating order, 1.2 s after the last bid.
 - Heuristics per phase are documented in [ENGINE-API.md](ENGINE-API.md#ai).
 
@@ -148,15 +155,19 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Map variant, match settings, 2 to 8 slots, human or AI type per slot, name and color editing, start, save and load. |
+| In scope | Rule presets, map variant, match settings, 2 to 8 slots, human or AI type per slot, name and color editing, start, save and load. |
 | Out of scope | Tournament mode, player profiles. |
 | Files | `components/game-lobby/`, `LocalSessionGateway` lobby signals. |
 
-- Default lobby: one human host and three AI generals on the 48 territory map, with the default settings
-  RANDOM, AUTOMATIC, ASCENDING and total domination.
+- Default lobby: one human host and three AI generals, with the `RISIKO_CLASSIC` preset:
+  42 territories, RANDOM, ROUND_ROBIN_3, no deploy cap, FIXED_SET and secret missions.
+- The "Regolamento" group offers "Risiko! classico" and "Regole della casa". A preset sets the map and every setting at once.
+  "Personalizzato" is selected, read-only, when the values match no preset.
+- "Impostazioni avanzate" holds the map variant and the five settings.
+- Under `RISIKO_CLASSIC` with 2, 7 or 8 players, a note says the original game is played by 3 to 6.
 - New slots take the next of 8 palette colors. A new AI slot is Brigadier Campbell.
 - Slot ids are renumbered `p1..pN` on start and on removal. At least 2 slots remain.
-- A guest sees the configuration and the settings read-only and can claim a free slot with "Prendi Posto".
+- A guest sees the presets, the configuration and the settings read-only and can claim a free slot with "Prendi Posto".
 - "Torna alla Mappa" closes the lobby and resumes the current match.
 
 ## 12. Online multiplayer (P2P)
