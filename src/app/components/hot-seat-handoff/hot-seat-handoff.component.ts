@@ -1,8 +1,10 @@
 // src/app/components/hot-seat-handoff/hot-seat-handoff.component.ts
 import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
+import { TranslatePipe } from '@app/i18n/translate.pipe';
 
 @Component({
+  imports: [TranslatePipe],
   selector: 'app-hot-seat-handoff',
   styleUrl: './hot-seat-handoff.component.scss',
   templateUrl: './hot-seat-handoff.component.html',

@@ -20,7 +20,7 @@ flowchart TD
 | Layer | Folder | Path alias | Depends on |
 | --- | --- | --- | --- |
 | Engine | `src/engine/` | `@engine/*` | Nothing outside the folder. |
-| Services | `src/services/` | `@services/*` | Engine, Angular, Dexie, PeerJS, browser APIs. |
+| Services | `src/services/` | `@services/*` | Engine, Angular, Dexie, PeerJS, browser APIs, the `@app/i18n` catalog. |
 | UI | `src/app/` | `@app/*` | Services, engine helpers and types. |
 
 Path aliases are declared in `tsconfig.json`.
@@ -72,11 +72,30 @@ All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a pl
 | `components/election-auction/` | ELECTION auction panel: current lot, high bid, countdown, +5 and +10 raises, budgets. |
 | `components/hot-seat-handoff/` | Modal `<dialog>` that covers the board until the next HotSeat human confirms. |
 | `components/game-lobby/` | Lobby overlay: P2P bar, map variant, match settings, player slots, saves list, PWA install button. |
+| `i18n/messages.it.ts` | `MESSAGES_IT`: the Italian catalog of every UI string, grouped by screen. |
+| `i18n/translate.ts`, `i18n/translate.pipe.ts` | `translate()`, `formatList()` and the `translate` pipe. |
 
 Templates use no CSS classes and no inline style bindings. Elements are tagged with `data-part` and other
 `data-*` attributes, and player colors reach CSS as `--player-color` through `PlayerColorSheetService`.
 
 Routing is unused: the router has an empty route table. The `isLobbyOpen` signal drives navigation.
+
+### UI text (`src/app/i18n/`)
+
+Italian is the only shipped language, and code holds no UI text. Every string lives in `MESSAGES_IT`.
+Keys are dot paths such as `lobby.saves.title`. The `MessageKey` type is derived from the catalog, so a
+wrong key fails `tsc` in TypeScript code. Templates are not type-checked, so `translate()` throws on an
+unknown key at runtime.
+
+- Templates: `{{ 'auction.title' | translate }}`, with parameters `{{ 'handoff.title' | translate: { name } }}`.
+  Attributes use interpolation: `aria-label="{{ 'auction.budgetsLabel' | translate }}"`.
+- Code: `translate('network.status.roomActive', { code })`. Static maps store `MessageKey` values, not text.
+- Placeholders are `{name}`. A message with `one` and `other` forms is plural and needs a `count`
+  parameter; `Intl.PluralRules('it')` picks the form. Numbers go through `Intl.NumberFormat('it')`.
+- Catalog text uses straight apostrophes and no em dashes, as the text guardrails require.
+
+Territory and continent names, AI general titles and engine error messages still come from `src/engine/`
+in Italian. The choice is recorded in [adr/](adr/) as the typed message catalog ADR.
 
 ## Command flow
 
@@ -146,6 +165,7 @@ These rules come from `CLAUDE.md` and [SPEC.md](SPEC.md) section 2.
 | UI reads only `PlayerViewState` | Respected. No view exposes another player's hand or mission. |
 | Standalone components, signals, new control flow | Respected. |
 | Zero CSS classes, zero inline styles | Respected. Angular Forms still adds its own `ng-*` status classes. |
+| No hard-coded UI text in `src/app` and `src/services` | Respected. Text comes from `src/app/i18n/messages.it.ts`. Engine-sourced names and errors are still Italian. |
 
 ## Runtime and build
 
