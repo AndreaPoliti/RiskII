@@ -35,7 +35,7 @@ If `rule-mcp` is not on the `PATH`, the hook prints a warning and lets the commi
 
 ## Tests
 
-Current state, checked with `pnpm test` on 2026-12-10: 20 files, 183 tests, all green.
+Current state, checked with `pnpm test` on 2026-12-10: 21 files, 200 tests, all green.
 
 | Spec | Covers |
 | --- | --- |
@@ -50,9 +50,13 @@ Current state, checked with `pnpm test` on 2026-12-10: 20 files, 183 tests, all 
 | `services/gateway/local-session.gateway.spec.ts` | Gateway token, P2P secrets and slot rules, spectator and AI views, HotSeat, auction clock with fake timers. |
 | `services/network/peer-transport.spec.ts` | Connection binding to the first `JOIN_LOBBY` secret, routing, disconnects, room codes. |
 | `services/ui/player-color-sheet.service.spec.ts` | Player color rules and the rejection of unsafe ids and colors. |
+| `app/i18n/translate.spec.ts` | Catalog lookup, placeholders, plural forms, Italian number and list formats, unknown keys, the pipe. |
 | `app/**` specs | The root component, the board, the lobby, the election auction and the HotSeat dialog. |
 
 UI and gateway specs replace `GameStorageService` with `FakeGameStorage`, because jsdom has no IndexedDB.
+
+Specs that check visible text build the expected string with `translate()` from `@app/i18n/translate`.
+They never copy the Italian text, so copy edits in the catalog do not break them.
 
 ## Releases
 
@@ -76,4 +80,6 @@ an annotated tag `vX.Y.Z` on `master`, and a GitHub release built from that tag.
 - Read [SPEC.md](SPEC.md) for domain rules and `CLAUDE.md` for the code rules.
 - Keep `src/engine/` free of Angular, DOM, storage and non-seeded randomness.
 - Send every game action as a `GameCommand` through the gateway.
+- Add UI text to `src/app/i18n/messages.it.ts` and read it with the `translate` pipe or `translate()`.
+  Never write the text in a template, component or service.
 - Record structural decisions in [adr/](adr/).
