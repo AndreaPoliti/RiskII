@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how RisikII is built today, version 0.2.0.
+This document describes how RisikII is built today, version 0.3.0.
 The target architecture lives in [SPEC.md](SPEC.md), section 2. Differences are listed in [SPEC-GAP-ANALYSIS.md](SPEC-GAP-ANALYSIS.md).
 
 ## Layers
