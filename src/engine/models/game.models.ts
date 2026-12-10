@@ -14,7 +14,10 @@ export type TurnPhase =
 // ================= IMPOSTAZIONI PARTITA (SPEC 4.1) =================
 
 export type TerritoryAllocation = 'RANDOM' | 'GRAB' | 'ELECTION';
-export type InitialDeployment = 'AUTOMATIC' | 'MANUAL';
+/** ROUND_ROBIN_3: players take turns placing 3 armies at a time, as in the original board game. */
+export type InitialDeployment = 'AUTOMATIC' | 'MANUAL' | 'ROUND_ROBIN_3';
+/** Per-turn reinforcement cap on one territory: none, or 1 + friendly neighbors. */
+export type DeployCap = 'NONE' | 'FRIENDLY_NEIGHBORS';
 export type CardTradeMode = 'ASCENDING' | 'FIXED_SET';
 export type VictoryCondition =
   'DOMINATION_100' | 'DOMINATION_80' | 'DOMINATION_60' | 'MISSION' | 'CAPITAL';
@@ -22,6 +25,7 @@ export type VictoryCondition =
 export interface GameSettings {
   territoryAllocation: TerritoryAllocation;
   initialDeployment: InitialDeployment;
+  deployCap: DeployCap;
   cardTradeMode: CardTradeMode;
   victoryCondition: VictoryCondition;
 }
@@ -30,6 +34,7 @@ export interface GameSettings {
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   territoryAllocation: 'RANDOM',
   initialDeployment: 'AUTOMATIC',
+  deployCap: 'FRIENDLY_NEIGHBORS',
   cardTradeMode: 'ASCENDING',
   victoryCondition: 'DOMINATION_100',
 };
@@ -135,7 +140,6 @@ export interface CombatReport {
 
 export interface ReinforcementBreakdown {
   ownedTerritoriesCount: number;
-  largestConnectedEmpire: number;
   baseArmies: number;
   continentBonuses: { continentId: ContinentId; name: string; bonus: number }[];
   totalArmies: number;
@@ -147,7 +151,11 @@ export interface FullGameState {
   settings: GameSettings;
   rngState: number;
   turnNumber: number;
+  /** Player who opens the setup and every round; drawn from the seed (D9). */
+  firstPlayerIndex: number;
   activePlayerIndex: number;
+  /** Armies the active player has placed in the current ROUND_ROBIN_3 setup step (D4). */
+  setupPlacedThisTurn: number;
   phase: TurnPhase;
   players: PlayerState[];
   territories: Record<TerritoryId, TerritoryState>;
@@ -158,6 +166,8 @@ export interface FullGameState {
   deck: TerritoryCard[];
   discardPile: TerritoryCard[];
   cardTradesCount: number;
+  /** Whether the active player has traded a set this turn: one set per turn (D7). */
+  setTradedThisTurn: boolean;
   /** Number of combats resolved so far; the source of CombatReport.id. */
   combatSequence: number;
   pendingOccupation: PendingOccupation | null;
@@ -224,8 +234,7 @@ export type GameCommand =
   | { type: 'PLACE_BID'; playerId: string; raise: 5 | 10 }
   /** Sent only by the host gateway clock; never accepted from a guest. */
   | { type: 'CLOSE_AUCTION_LOT'; playerId: string }
-  | { type: 'CHOOSE_CAPITAL'; playerId: string; territoryId: TerritoryId }
-  | { type: 'CLAIM_MISSION_VICTORY'; playerId: string };
+  | { type: 'CHOOSE_CAPITAL'; playerId: string; territoryId: TerritoryId };
 
 export interface ActionResult {
   success: boolean;

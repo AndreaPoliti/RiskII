@@ -263,6 +263,50 @@ button {
   }
 }
 
+/* ---- Rule presets: one radio per preset, plus the read-only Custom state ---- */
+[data-part='presets'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: none;
+
+  & legend {
+    width: 100%;
+  }
+
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    color: #e2e8f0;
+  }
+}
+
+/* Note shown when the player count is outside the original 3 to 6 */
+[data-part='preset-note'] {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.76rem;
+  color: #fbbf24;
+}
+
+/* ---- Advanced panel: map variant and the single settings ---- */
+[data-part='advanced'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  & summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+}
+
 /* ---- Game settings ---- */
 [data-part='settings'] {
   display: flex;

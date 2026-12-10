@@ -1,23 +1,23 @@
 <div data-part="risk-board-container">
-  <!-- TOP HUD -->
+  <!-- Top HUD -->
   <header data-part="hud-top">
     <div data-part="brand-group">
       <span data-part="badge-title">RISIK II</span>
       <div data-part="turn-pill">
-        Turno <strong>#{{ gameState().turnNumber }}</strong>
+        {{ 'board.turn' | translate }} <strong>#{{ gameState().turnNumber }}</strong>
       </div>
       <div data-part="phase-pill">
-        {{ getPhaseLabel(gameState().phase) }}
+        {{ phaseLabels[gameState().phase] | translate }}
       </div>
       <div data-part="turn-pill">
-        Prossimo Tris: <strong>+{{ nextTradeBonus() }}</strong>
+        {{ 'board.nextTrade' | translate }} <strong>+{{ nextTradeBonus() }}</strong>
       </div>
       <div data-part="turn-pill">
-        Vittoria: <strong>{{ victoryLabel() }}</strong>
+        {{ 'board.victory' | translate }} <strong>{{ victoryLabel() | translate }}</strong>
       </div>
     </div>
 
-    <!-- Strip Giocatori -->
+    <!-- Player strip -->
     <div data-part="players-strip">
       @for (p of gameState().players; track p.id; let idx = $index) {
         <div
@@ -28,7 +28,9 @@
         >
           <span data-part="color-dot"></span>
           <span data-part="p-name">{{ p.isAi ? '🤖 ' : '' }}{{ p.name }}</span>
-          <span data-part="p-count">{{ getOwnedCount(p.id) }} terr.</span>
+          <span data-part="p-count">{{
+            'board.territoryCount' | translate: { count: getOwnedCount(p.id) }
+          }}</span>
           <span data-part="card-badge">🃏 {{ p.cards.length }}</span>
         </div>
       }
@@ -36,12 +38,12 @@
 
     <div data-part="controls">
       <button type="button" data-part="lobby-toggle" (click)="gateway.openLobby()">
-        ☰ Lobby & Salvataggi
+        {{ 'board.lobbyToggle' | translate }}
       </button>
     </div>
   </header>
 
-  <!-- MAPPA SVG -->
+  <!-- SVG map -->
   <div data-part="map-viewport">
     <svg viewBox="0 0 1200 650" data-part="tactical-svg">
       <defs>
@@ -108,9 +110,11 @@
               {{ getArmies(t.id) }}
             </text>
 
-            <!-- Badge Quota Rinforzi piazzati nel turno corrente (Fase DEPLOY) -->
+            <!-- DEPLOY quota badge: armies placed this turn over the cap -->
             @if (
-              gameState().phase === 'DEPLOY' && getTerritoryOwnerId(t.id) === activePlayer().id
+              isDeployCapped() &&
+              gameState().phase === 'DEPLOY' &&
+              getTerritoryOwnerId(t.id) === activePlayer().id
             ) {
               @let q = getQuotaForTerritory(t.id);
               <g transform="translate(18, -18)">
@@ -150,85 +154,89 @@
       </g>
     </svg>
 
-    <!-- Missione segreta del giocatore locale -->
+    <!-- Secret mission of the local player -->
     @if (myMission(); as mission) {
-      <aside data-part="mission" aria-label="Missione segreta">
-        <span data-part="tray-title">🎯 Missione</span>
+      <aside data-part="mission" aria-label="{{ 'mission.label' | translate }}">
+        <span data-part="tray-title">{{ 'mission.title' | translate }}</span>
         <p>{{ missionText(mission) }}</p>
-        @if (canClaimMission()) {
-          <button type="button" data-variant="action" (click)="claimMission()">
-            Rivendica vittoria
-          </button>
-        }
       </aside>
     }
 
-    <!-- Barra Carte del Giocatore Locale -->
+    <!-- Card tray of the local player -->
     @if (!gateway.myViewerPlayer().isAi && gateway.myViewerPlayer().cards.length > 0) {
       <div data-part="cards-tray">
         <span data-part="tray-title">
-          Carte di {{ gateway.myViewerPlayer().name }} ({{
-            gateway.myViewerPlayer().cards.length
-          }}):
+          {{
+            'cards.trayTitle'
+              | translate
+                : {
+                    name: gateway.myViewerPlayer().name,
+                    count: gateway.myViewerPlayer().cards.length,
+                  }
+          }}
         </span>
         @for (c of gateway.myViewerPlayer().cards; track c.id) {
           <div data-part="card-mini">
             <span data-part="card-symbol">{{ getSymbolIcon(c.symbol) }}</span>
             <span data-part="card-name">
-              {{ c.territoryId ? graph().territories[c.territoryId]?.name : 'JOLLY' }}
+              {{
+                c.territoryId ? graph().territories[c.territoryId]?.name : ('cards.wild' | translate)
+              }}
             </span>
           </div>
         }
       </div>
     }
 
-    <!-- POPUP CENTRALE RISULTATO DADI E COMBATTIMENTO -->
+    <!-- Central combat report: dice and outcome -->
     @if (isCombatModalVisible() && gameState().lastCombat; as cmb) {
       <div data-part="combat-modal-backdrop" (click)="closeCombatModal()">
         <div data-part="combat-modal" (click)="$event.stopPropagation()">
           <header data-part="combat-modal-header">
-            <span data-part="combat-badge">⚔️ RAPPORTO DI BATTAGLIA</span>
+            <span data-part="combat-badge">{{ 'combat.badge' | translate }}</span>
             @if (cmb.roundsFought > 1) {
-              <span data-part="rounds-tag">⚡ Blitz ({{ cmb.roundsFought }} round)</span>
+              <span data-part="rounds-tag">{{
+                'combat.blitzRounds' | translate: { count: cmb.roundsFought }
+              }}</span>
             }
             <button
               type="button"
               data-variant="close-modal"
-              aria-label="Chiudi"
+              aria-label="{{ 'combat.close' | translate }}"
               (click)="closeCombatModal()"
             >
               &times;
             </button>
           </header>
 
-          <!-- Schieramenti a confronto -->
+          <!-- Attacker and defender side by side -->
           <div data-part="combatants-row">
             <div
               data-part="combatant-box"
               data-role="attacker"
               [attr.data-player]="cmb.attackerPlayerId"
             >
-              <span data-part="role-label">ATTACCANTE</span>
+              <span data-part="role-label">{{ 'combat.attacker' | translate }}</span>
               <h4>{{ graph().territories[cmb.fromId].name }}</h4>
               <div data-part="armies-left">
-                Armate: <strong>{{ cmb.attackerRemainingArmies }}</strong>
+                {{ 'combat.armies' | translate }} <strong>{{ cmb.attackerRemainingArmies }}</strong>
                 @if (cmb.attackerLosses > 0) {
                   <span data-part="loss-pill">-{{ cmb.attackerLosses }}</span>
                 }
               </div>
             </div>
 
-            <div data-part="vs-divider">VS</div>
+            <div data-part="vs-divider">{{ 'combat.versus' | translate }}</div>
 
             <div
               data-part="combatant-box"
               data-role="defender"
               [attr.data-player]="cmb.defenderPlayerId"
             >
-              <span data-part="role-label">DIFENSORE</span>
+              <span data-part="role-label">{{ 'combat.defender' | translate }}</span>
               <h4>{{ graph().territories[cmb.toId].name }}</h4>
               <div data-part="armies-left">
-                Armate: <strong>{{ cmb.defenderRemainingArmies }}</strong>
+                {{ 'combat.armies' | translate }} <strong>{{ cmb.defenderRemainingArmies }}</strong>
                 @if (cmb.defenderLosses > 0) {
                   <span data-part="loss-pill">-{{ cmb.defenderLosses }}</span>
                 }
@@ -236,13 +244,13 @@
             </div>
           </div>
 
-          <!-- Duelli Dado contro Dado -->
+          <!-- One-on-one dice duels -->
           <div data-part="dice-arena">
             <div data-part="dice-column">
-              <span data-part="dice-col-title">Dadi Attacco</span>
+              <span data-part="dice-col-title">{{ 'combat.attackDice' | translate }}</span>
               @for (roll of cmb.attackerRolls; track $index; let i = $index) {
                 <div
-                  data-part="die"
+                  data-part="dice-face"
                   data-side="attacker"
                   [attr.data-win]="
                     i < cmb.diceDuels.length && cmb.diceDuels[i].attackerWon ? '' : null
@@ -255,26 +263,32 @@
             </div>
 
             <div data-part="duel-outcomes-column">
-              <span data-part="dice-col-title">Esito Duelli</span>
+              <span data-part="dice-col-title">{{ 'combat.duels' | translate }}</span>
               @for (duel of cmb.diceDuels; track $index) {
                 <div
                   data-part="duel-outcome-pill"
                   [attr.data-attacker-won]="duel.attackerWon ? '' : null"
                 >
                   @if (duel.attackerWon) {
-                    <span>{{ duel.attackerRoll }} &gt; {{ duel.defenderRoll }} &rarr; Dif -1</span>
+                    <span>{{
+                      'combat.attackerWins'
+                        | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
+                    }}</span>
                   } @else {
-                    <span>{{ duel.attackerRoll }} &le; {{ duel.defenderRoll }} &rarr; Att -1</span>
+                    <span>{{
+                      'combat.defenderWins'
+                        | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
+                    }}</span>
                   }
                 </div>
               }
             </div>
 
             <div data-part="dice-column">
-              <span data-part="dice-col-title">Dadi Difesa</span>
+              <span data-part="dice-col-title">{{ 'combat.defenseDice' | translate }}</span>
               @for (roll of cmb.defenderRolls; track $index; let i = $index) {
                 <div
-                  data-part="die"
+                  data-part="dice-face"
                   data-side="defender"
                   [attr.data-win]="
                     i < cmb.diceDuels.length && !cmb.diceDuels[i].attackerWon ? '' : null
@@ -288,23 +302,26 @@
           </div>
 
           @if (cmb.conquered) {
-            <div data-part="conquered-banner">🎖️ TERRITORIO CONQUISTATO!</div>
+            <div data-part="conquered-banner">{{ 'combat.conquered' | translate }}</div>
           }
 
-          <!-- Azioni rapide direttamente dentro il Popup (se è il turno del giocatore) -->
+          <!-- Quick actions inside the report, on the player's own turn -->
           @if (gateway.canActNow()) {
             <footer data-part="combat-modal-footer">
-              <!-- Se la conquista richiede di scegliere quante armate extra spostare (OCCUPY) -->
+              <!-- OCCUPY: choose how many extra armies follow the conquest -->
               @if (gameState().phase === 'OCCUPY' && gameState().pendingOccupation; as occ) {
                 <div data-part="modal-occupy-controls">
                   <label>
-                    Sposta truppe aggiuntive in
-                    <strong>{{ graph().territories[occ.toId].name }}</strong> (0 ..
-                    {{ occ.maxArmies }}):
+                    {{
+                      'occupy.extraLabel'
+                        | translate
+                          : { territory: graph().territories[occ.toId].name, max: occ.maxArmies }
+                    }}
                   </label>
                   <div data-part="slider-group">
                     <input
                       type="range"
+                      aria-label="{{ 'occupy.amountLabel' | translate }}"
                       [min]="0"
                       [max]="occ.maxArmies"
                       [ngModel]="occupyAmount()"
@@ -313,6 +330,7 @@
                     <input
                       type="number"
                       data-part="num-input"
+                      aria-label="{{ 'occupy.amountLabel' | translate }}"
                       [min]="0"
                       [max]="occ.maxArmies"
                       [ngModel]="occupyAmount()"
@@ -323,43 +341,43 @@
                       data-variant="blitz"
                       (click)="confirmOccupation(occupyAmount())"
                     >
-                      ✓ Conferma (+{{ occupyAmount() }})
+                      {{ 'occupy.confirm' | translate: { count: occupyAmount() } }}
                     </button>
                     <button
                       type="button"
                       data-variant="action"
                       (click)="confirmOccupation(occ.maxArmies)"
                     >
-                      Tutte (+{{ occ.maxArmies }})
+                      {{ 'board.allTroops' | translate: { count: occ.maxArmies } }}
                     </button>
                   </div>
                 </div>
               } @else if (
                 gameState().phase === 'ATTACK' && !cmb.conquered && getArmies(cmb.fromId) >= 2
               ) {
-                <!-- Se lo scontro è ancora aperto, permetti di continuare a tirare dal popup -->
+                <!-- While the fight is open, keep rolling from the report -->
                 <div data-part="modal-attack-actions">
                   <button
                     type="button"
                     data-variant="combat"
                     (click)="continueAttackFromModal(cmb.fromId, cmb.toId, 'SINGLE')"
                   >
-                    🎲 Rilancia Dadi
+                    {{ 'combat.rollAgain' | translate }}
                   </button>
                   <button
                     type="button"
                     data-variant="blitz"
                     (click)="continueAttackFromModal(cmb.fromId, cmb.toId, 'BLITZ')"
                   >
-                    ⚡ Blitz Fino in Fondo
+                    {{ 'combat.blitzToEnd' | translate }}
                   </button>
                   <button type="button" data-variant="secondary" (click)="closeCombatModal()">
-                    Ritirati / Chiudi
+                    {{ 'combat.retreat' | translate }}
                   </button>
                 </div>
               } @else {
                 <button type="button" data-variant="action" (click)="closeCombatModal()">
-                  Continua &rarr;
+                  {{ 'combat.continue' | translate }} &rarr;
                 </button>
               }
             </footer>
@@ -373,7 +391,7 @@
     }
   </div>
 
-  <!-- HUD INFERIORE -->
+  <!-- Bottom HUD -->
   <footer data-part="hud-bottom">
     @if (gameState().auction) {
       <app-election-auction />
@@ -382,25 +400,36 @@
         <h3>
           {{ activePlayer().isAi ? '🤖' : '🌐' }}
           <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-          Turno di <strong>{{ activePlayer().name }}</strong> ({{
-            getPhaseLabel(gameState().phase)
-          }})...
+          {{
+            'board.waitingTurn'
+              | translate
+                : {
+                    name: activePlayer().name,
+                    phase: phaseLabels[gameState().phase] | translate,
+                  }
+          }}
         </h3>
         @if (gameState().lastCombat; as cmb) {
           <button type="button" data-variant="action" (click)="dismissedCombatId.set(null)">
-            🎲 Vedi Ultimo Scontro ({{ graph().territories[cmb.fromId].name }} vs
-            {{ graph().territories[cmb.toId].name }})
+            {{
+              'board.lastCombat'
+                | translate
+                  : {
+                      from: graph().territories[cmb.fromId].name,
+                      to: graph().territories[cmb.toId].name,
+                    }
+            }}
           </button>
         }
       </div>
     } @else {
-      <!-- ================= 0. PREPARAZIONE (SPEC 4.1) ================= -->
+      <!-- 0. Setup (SPEC 4.1) -->
       @switch (gameState().phase) {
         @case ('SETUP_ALLOCATION') {
           <div data-part="phase-panel">
             <h3>
               <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-              {{ activePlayer().name }} — scegli un territorio libero
+              {{ 'setup.allocation' | translate: { name: activePlayer().name } }}
             </h3>
           </div>
         }
@@ -408,7 +437,7 @@
           <div data-part="phase-panel">
             <h3>
               <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-              {{ activePlayer().name }} — scegli in segreto la tua capitale tra i tuoi territori
+              {{ 'setup.capital' | translate: { name: activePlayer().name } }}
             </h3>
           </div>
         }
@@ -417,35 +446,46 @@
             <div data-part="panel-main">
               <h3>
                 <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-                {{ activePlayer().name }} — armate iniziali da schierare:
+                {{ 'setup.deployment' | translate: { name: activePlayer().name } }}
                 <span data-part="highlight-number">{{
                   activePlayer().reinforcementsAvailable
                 }}</span>
               </h3>
-              <p data-part="formula-hint">
-                Clicca un tuo territorio e piazza quante armate vuoi: nessun limite per territorio.
-              </p>
+              @if (isRoundRobinSetup()) {
+                <p data-part="setup-step">
+                  {{
+                    'setup.roundRobinStep'
+                      | translate: { step: roundRobinStep, count: setupStepLeft() }
+                  }}
+                </p>
+              } @else {
+                <p data-part="formula-hint">{{ 'setup.noCapHint' | translate }}</p>
+              }
             </div>
             @if (sourceNode(); as node) {
               <div data-part="action-buttons">
                 <div data-part="slider-group">
                   <input
                     type="range"
+                    aria-label="{{ 'setup.amountLabel' | translate }}"
                     [min]="1"
-                    [max]="activePlayer().reinforcementsAvailable"
+                    [max]="setupStepLeft()"
                     [ngModel]="setupDeployAmount()"
                     (ngModelChange)="setSetupDeployAmount($event)"
                   />
                   <input
                     type="number"
                     data-part="num-input"
+                    aria-label="{{ 'setup.amountLabel' | translate }}"
                     [min]="1"
-                    [max]="activePlayer().reinforcementsAvailable"
+                    [max]="setupStepLeft()"
                     [ngModel]="setupDeployAmount()"
                     (ngModelChange)="setSetupDeployAmount($event)"
                   />
                   <button type="button" data-variant="combat" (click)="confirmSetupDeploy()">
-                    ➕ Piazza +{{ setupDeployAmount() }} su {{ node.name }}
+                    {{
+                      'setup.place' | translate: { count: setupDeployAmount(), territory: node.name }
+                    }}
                   </button>
                 </div>
               </div>
@@ -454,35 +494,44 @@
         }
       }
 
-      <!-- ================= 1. FASE RINFORZI (DEPLOY) ================= -->
+      <!-- 1. Reinforcements (DEPLOY) -->
       @if (gameState().phase === 'DEPLOY') {
         <div data-part="phase-panel">
           <div data-part="panel-main">
             <h3>
               <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-              {{ activePlayer().name }} — Rinforzi da schierare:
+              {{ 'deploy.title' | translate: { name: activePlayer().name } }}
               <span data-part="highlight-number">{{ activePlayer().reinforcementsAvailable }}</span>
             </h3>
-            @if (selectedDeployQuota(); as q) {
+            @if (!isDeployCapped()) {
+              <p data-part="formula-hint">{{ 'deploy.noCapHint' | translate }}</p>
+            } @else if (selectedDeployQuota(); as q) {
               <p data-part="formula-hint">
-                📍 <strong>{{ sourceNode()!.name }}</strong
-                >: Limite turno <strong>max {{ q.maxPerTurn }}</strong> (1 +
-                {{ q.friendlyNeighborsCount }} confinanti amici) &bull; Già piazzati qui:
-                <strong>{{ q.alreadyDeployed }}</strong> &bull; Ancora schierabili qui:
+                📍 <strong>{{ sourceNode()!.name }}</strong>:
+                {{
+                  'deploy.quotaLimit'
+                    | translate: { max: q.maxPerTurn, neighbors: q.friendlyNeighborsCount }
+                }}
+                &bull; {{ 'deploy.quotaPlaced' | translate }}
+                <strong>{{ q.alreadyDeployed }}</strong> &bull;
+                {{ 'deploy.quotaLeft' | translate }}
                 <strong>{{ q.remainingAllowed }}</strong>
               </p>
             } @else {
-              <p data-part="formula-hint">
-                Clicca su un tuo territorio per scegliere quante armate schierare (Max per
-                territorio = 1 + territori amici confinanti).
-              </p>
+              <p data-part="formula-hint">{{ 'deploy.selectHint' | translate }}</p>
             }
           </div>
 
           <div data-part="action-buttons">
             @if (availableCardSet(); as cardSet) {
-              <button type="button" data-variant="blitz" (click)="tradeCards(cardSet)">
-                🃏 Gioca Tris (+{{ nextTradeBonus() }})
+              <button
+                type="button"
+                data-part="trade-set"
+                data-variant="blitz"
+                [disabled]="gameState().setTradedThisTurn"
+                (click)="tradeCards(cardSet)"
+              >
+                {{ 'deploy.trade' | translate: { count: nextTradeBonus() } }}
               </button>
             }
 
@@ -491,6 +540,7 @@
                 <div data-part="slider-group">
                   <input
                     type="range"
+                    aria-label="{{ 'deploy.amountLabel' | translate }}"
                     [min]="1"
                     [max]="q.remainingAllowed"
                     [ngModel]="deployAmount()"
@@ -499,13 +549,14 @@
                   <input
                     type="number"
                     data-part="num-input"
+                    aria-label="{{ 'deploy.amountLabel' | translate }}"
                     [min]="1"
                     [max]="q.remainingAllowed"
                     [ngModel]="deployAmount()"
                     (ngModelChange)="setDeployAmount($event)"
                   />
                   <button type="button" data-variant="combat" (click)="confirmDeploy()">
-                    ➕ Piazza +{{ deployAmount() }}
+                    {{ 'deploy.place' | translate: { count: deployAmount() } }}
                   </button>
                   @if (q.remainingAllowed > 1) {
                     <button
@@ -513,13 +564,16 @@
                       data-variant="action"
                       (click)="setDeployAmount(q.remainingAllowed); confirmDeploy()"
                     >
-                      Max (+{{ q.remainingAllowed }})
+                      {{ 'deploy.max' | translate: { count: q.remainingAllowed } }}
                     </button>
                   }
                 </div>
               } @else {
                 <span data-part="quota-full-warn">
-                  ⛔ Quota massima ({{ q.maxPerTurn }}) raggiunta su {{ sourceNode()!.name }}
+                  {{
+                    'deploy.quotaFull'
+                      | translate: { max: q.maxPerTurn, territory: sourceNode()!.name }
+                  }}
                 </span>
               }
             }
@@ -527,20 +581,21 @@
         </div>
       }
 
-      <!-- ================= 2. FASE ATTACCO (ATTACK) ================= -->
+      <!-- 2. Attack (ATTACK) -->
       @if (gameState().phase === 'ATTACK') {
         <div data-part="phase-panel">
           <div data-part="panel-main">
             <h3>
               <span data-part="dot" [attr.data-player]="activePlayer().id"></span>
-              Fase di Attacco —
+              {{ 'attack.title' | translate }}
               @if (!sourceNode()) {
-                <span>Seleziona un tuo territorio con almeno 2 armate</span>
+                <span>{{ 'attack.selectSource' | translate }}</span>
               } @else if (!targetNode()) {
-                <span
-                  >Da <strong>{{ sourceNode()!.name }}</strong> ({{ getArmies(sourceNode()!.id) }})
-                  &rarr; clicca un nemico confinante</span
-                >
+                <span>{{
+                  'attack.selectTarget'
+                    | translate
+                      : { territory: sourceNode()!.name, armies: getArmies(sourceNode()!.id) }
+                }}</span>
               } @else {
                 <span>
                   <strong>{{ sourceNode()!.name }}</strong> ({{ getArmies(sourceNode()!.id) }}) ⚔️
@@ -553,42 +608,50 @@
           <div data-part="action-buttons">
             @if (sourceNode() && targetNode()) {
               <button type="button" data-variant="combat" (click)="executeAttack('SINGLE', 3)">
-                🎲 Tira Dadi
+                {{ 'attack.roll' | translate }}
               </button>
               <button type="button" data-variant="blitz" (click)="executeAttack('BLITZ')">
-                ⚡ BLITZ
+                {{ 'attack.blitz' | translate }}
               </button>
               <button type="button" data-variant="secondary" (click)="clearSelection()">
-                Annulla
+                {{ 'attack.cancel' | translate }}
               </button>
             }
             @if (gameState().lastCombat) {
               <button type="button" data-variant="action" (click)="dismissedCombatId.set(null)">
-                📊 Ultimo Scontro
+                {{ 'attack.lastCombat' | translate }}
               </button>
             }
             <button type="button" data-variant="next-phase" (click)="endAttackPhase()">
-              Fortifica &rarr;
+              {{ 'attack.toFortify' | translate }} &rarr;
             </button>
-            <button type="button" data-variant="end-turn" (click)="endTurn()">Fine Turno ⏭</button>
+            <button type="button" data-variant="end-turn" (click)="endTurn()">
+              {{ 'attack.endTurn' | translate }}
+            </button>
           </div>
         </div>
       }
 
-      <!-- ================= 3. FASE OCCUPAZIONE (OCCUPY) ================= -->
+      <!-- 3. Occupation (OCCUPY) -->
       @if (gameState().phase === 'OCCUPY' && gameState().pendingOccupation; as occ) {
         <div data-part="phase-panel">
           <div data-part="panel-main">
             <h3>
-              🎖️ Conquista! Sposta truppe da
-              <strong>{{ graph().territories[occ.fromId].name }}</strong> a
-              <strong>{{ graph().territories[occ.toId].name }}</strong>
+              {{
+                'occupy.title'
+                  | translate
+                    : {
+                        from: graph().territories[occ.fromId].name,
+                        to: graph().territories[occ.toId].name,
+                      }
+              }}
             </h3>
           </div>
           <div data-part="action-buttons">
             <div data-part="slider-group">
               <input
                 type="range"
+                aria-label="{{ 'occupy.amountLabel' | translate }}"
                 [min]="0"
                 [max]="occ.maxArmies"
                 [ngModel]="occupyAmount()"
@@ -597,6 +660,7 @@
               <input
                 type="number"
                 data-part="num-input"
+                aria-label="{{ 'occupy.amountLabel' | translate }}"
                 [min]="0"
                 [max]="occ.maxArmies"
                 [ngModel]="occupyAmount()"
@@ -607,53 +671,53 @@
                 data-variant="blitz"
                 (click)="confirmOccupation(occupyAmount())"
               >
-                ✓ Sposta +{{ occupyAmount() }}
+                {{ 'occupy.move' | translate: { count: occupyAmount() } }}
               </button>
               <button
                 type="button"
                 data-variant="action"
                 (click)="confirmOccupation(occ.maxArmies)"
               >
-                Tutte (+{{ occ.maxArmies }})
+                {{ 'board.allTroops' | translate: { count: occ.maxArmies } }}
               </button>
             </div>
           </div>
         </div>
       }
 
-      <!-- ================= 4. FASE SPOSTAMENTO TATTICO MULTIPLO (FORTIFY) ================= -->
+      <!-- 4. Tactical moves from one source (FORTIFY) -->
       @if (gameState().phase === 'FORTIFY') {
         <div data-part="phase-panel">
           <div data-part="panel-main">
             <h3>
-              🛡️ Spostamento Tattico —
+              {{ 'fortify.title' | translate }}
               @if (!sourceNode()) {
-                <span
-                  >Seleziona il territorio di origine (da cui potrai distribuire truppe a più vicini
-                  amici)</span
-                >
+                <span>{{ 'fortify.selectSource' | translate }}</span>
               } @else if (!targetNode()) {
-                <span>
-                  Origine: <strong>{{ sourceNode()!.name }}</strong> ({{
-                    getArmies(sourceNode()!.id) - 1
-                  }}
-                  trasferibili)
-                  {{ gameState().fortifySourceId ? '🔒' : '' }}
-                  &rarr; clicca uno o più territori amici confinanti
-                </span>
+                <span>{{
+                  'fortify.selectTarget'
+                    | translate
+                      : {
+                          territory: sourceNode()!.name,
+                          count: getArmies(sourceNode()!.id) - 1,
+                          lock: gameState().fortifySourceId ? '🔒' : '',
+                        }
+                }}</span>
               } @else {
-                <span>
-                  Da <strong>{{ sourceNode()!.name }}</strong> &rarr;
-                  <strong>{{ targetNode()!.name }}</strong> (Max trasferibili:
-                  {{ maxFortifyTransferable() }})
-                </span>
+                <span>{{
+                  'fortify.transfer'
+                    | translate
+                      : {
+                          from: sourceNode()!.name,
+                          to: targetNode()!.name,
+                          max: maxFortifyTransferable(),
+                        }
+                }}</span>
               }
             </h3>
             @if (gameState().fortifySourceId; as lockedId) {
               <p data-part="formula-hint">
-                Origine fissata su <strong>{{ graph().territories[lockedId].name }}</strong
-                >: puoi inviare truppe anche ad altri stati amici confinanti prima di terminare il
-                turno.
+                {{ 'fortify.lockedHint' | translate: { territory: graph().territories[lockedId].name } }}
               </p>
             }
           </div>
@@ -663,6 +727,7 @@
               <div data-part="slider-group">
                 <input
                   type="range"
+                  aria-label="{{ 'fortify.amountLabel' | translate }}"
                   [min]="1"
                   [max]="maxFortifyTransferable()"
                   [ngModel]="fortifyAmount()"
@@ -671,6 +736,7 @@
                 <input
                   type="number"
                   data-part="num-input"
+                  aria-label="{{ 'fortify.amountLabel' | translate }}"
                   [min]="1"
                   [max]="maxFortifyTransferable()"
                   [ngModel]="fortifyAmount()"
@@ -681,40 +747,43 @@
                   data-variant="combat"
                   (click)="executeFortify(fortifyAmount())"
                 >
-                  ➡️ Trasferisci +{{ fortifyAmount() }}
+                  {{ 'fortify.send' | translate: { count: fortifyAmount() } }}
                 </button>
                 <button
                   type="button"
                   data-variant="action"
                   (click)="executeFortify(maxFortifyTransferable())"
                 >
-                  Tutte (+{{ maxFortifyTransferable() }})
+                  {{ 'board.allTroops' | translate: { count: maxFortifyTransferable() } }}
                 </button>
               </div>
             }
             @if (sourceNode() && !gameState().fortifySourceId) {
               <button type="button" data-variant="secondary" (click)="clearSelection()">
-                Cambia Origine
+                {{ 'fortify.changeSource' | translate }}
               </button>
             }
             <button type="button" data-variant="end-turn" (click)="endTurn()">
-              Termina Turno ⏭
+              {{ 'fortify.endTurn' | translate }}
             </button>
           </div>
         </div>
       }
 
-      <!-- ================= 5. GAME OVER ================= -->
+      <!-- 5. Game over -->
       @if (gameState().phase === 'GAME_OVER') {
         <div data-part="phase-panel">
           <h3>
-            🏆 VITTORIA!
+            {{ 'gameOver.title' | translate }}
             @if (gameState().winnerId; as winnerId) {
-              {{ getPlayerName(winnerId) }} vince — {{ victoryLabel() }}
+              {{
+                'gameOver.winner'
+                  | translate: { name: getPlayerName(winnerId), victory: victoryLabel() | translate }
+              }}
             }
           </h3>
           <button type="button" data-variant="blitz" (click)="restartGame(gameState().mapVariant)">
-            Gioca una Nuova Partita
+            {{ 'gameOver.newGame' | translate }}
           </button>
         </div>
       }

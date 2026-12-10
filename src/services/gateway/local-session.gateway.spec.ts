@@ -10,6 +10,7 @@ import { RiskEngine } from '@engine/risk-engine';
 import { ClientToHostMessage, HostToClientMessage } from '@services/network/p2p.models';
 import { GameStorageService, SavedGameRecord } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { translate } from '@app/i18n/translate';
 import { GAME_SESSION_GATEWAY } from './game-session.gateway';
 import { LocalSessionGateway } from './local-session.gateway';
 
@@ -146,7 +147,14 @@ describe('LocalSessionGateway P2P security', () => {
     const hostSecret = becomeHost(gateway);
     const conn = connectGuest(gateway);
     conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+    // A fixed seed whose first player is p1.
+    const seedSpy = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      (array as Uint32Array)[0] = 5;
+      return array;
+    });
     gateway.startNewGame();
+    seedSpy.mockRestore();
+    expect(gateway.state().activePlayerIndex).toBe(0);
     const before = JSON.stringify(gateway.state().territories);
 
     // The guest replays the host secret to act as p1, whose turn it is.
@@ -368,6 +376,17 @@ describe('LocalSessionGateway game settings', () => {
 
     expect(conn.last('LOBBY_SYNC').settings.victoryCondition).toBe('MISSION');
   });
+
+  it('sends the deploy cap to guests in LOBBY_SYNC', () => {
+    const gateway = createGateway();
+    becomeHost(gateway);
+    gateway.lobbySettings.set({ ...DEFAULT_GAME_SETTINGS, deployCap: 'NONE' });
+    const conn = connectGuest(gateway);
+
+    conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+
+    expect(conn.last('LOBBY_SYNC').settings.deployCap).toBe('NONE');
+  });
 });
 
 describe('LocalSessionGateway election auction clock', () => {
@@ -462,6 +481,36 @@ describe('LocalSessionGateway election auction clock', () => {
     });
 
     expect(lot(gateway)).toBe(first);
-    expect(conn.last('COMMAND_ERROR').error).toBeTruthy();
+    expect(conn.last('COMMAND_ERROR').error).toBe(translate('network.errors.hostClosesLots'));
+  });
+});
+
+describe('LocalSessionGateway text', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('reads the default seats and the offline status from the catalog', () => {
+    const gateway = createGateway();
+
+    expect(gateway.connectionStatus()).toBe(translate('network.status.offline'));
+    expect(gateway.lobbySlots()[0].name).toBe(translate('players.host'));
+    expect(gateway.lobbySlots()[1].name).toBe(translate('players.ai.NAPOLEON'));
+  });
+
+  it('tells a guest without a seat why the command fails, from the catalog', () => {
+    const gateway = createGateway();
+    becomeHost(gateway);
+    const conn = connectGuest(gateway);
+    conn.receive({ type: 'JOIN_LOBBY', clientSecretId: 'guest-secret', playerName: 'Ospite' });
+    gateway.lobbySlots.update((slots) =>
+      slots.map((s) => ({ ...s, assignedClientSecretId: undefined })),
+    );
+
+    conn.receive({
+      type: 'GAME_COMMAND',
+      clientSecretId: 'guest-secret',
+      command: { type: 'END_TURN', playerId: 'p2' },
+    });
+
+    expect(conn.last('COMMAND_ERROR').error).toBe(translate('network.errors.notSeated'));
   });
 });

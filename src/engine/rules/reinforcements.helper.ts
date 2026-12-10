@@ -1,5 +1,4 @@
 // src/engine/rules/reinforcements.helper.ts
-import { getLargestConnectedEmpireSize } from '@engine/map/map-graph.helper';
 import { ContinentId, MapGraph, TerritoryId } from '@engine/map/map.models';
 import { ReinforcementBreakdown, TerritoryState } from '@engine/models/game.models';
 
@@ -12,11 +11,10 @@ export interface TerritoryDeployQuotaInfo {
 }
 
 /**
- * Formula ufficiale Risk II per il totale rinforzi a inizio turno:
- * Base = max(3, floor((Territori Posseduti + Impero Connesso Più Grande) / 3))
- * + Bonus Continenti controllati al 100%.
+ * Reinforcements at turn start (RISIKO-ALIGNMENT.md, D2):
+ * max(1, floor(owned territories / 3)) plus the bonus of every fully owned continent.
  */
-export function calculateRisk2Reinforcements(
+export function calculateReinforcements(
   graph: MapGraph,
   territoriesState: Record<TerritoryId, TerritoryState>,
   playerId: string,
@@ -30,8 +28,7 @@ export function calculateRisk2Reinforcements(
   }
 
   const ownedTerritoriesCount = ownedSet.size;
-  const largestConnectedEmpire = getLargestConnectedEmpireSize(graph, ownedSet);
-  const baseArmies = Math.max(3, Math.floor((ownedTerritoriesCount + largestConnectedEmpire) / 3));
+  const baseArmies = Math.max(1, Math.floor(ownedTerritoriesCount / 3));
 
   const continentBonuses: { continentId: ContinentId; name: string; bonus: number }[] = [];
   const continentIds = Object.keys(graph.continents) as ContinentId[];
@@ -55,7 +52,6 @@ export function calculateRisk2Reinforcements(
 
   return {
     ownedTerritoriesCount,
-    largestConnectedEmpire,
     baseArmies,
     continentBonuses,
     totalArmies: baseArmies + bonusSum,

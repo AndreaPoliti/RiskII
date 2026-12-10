@@ -1,66 +1,114 @@
 // src/app/components/game-lobby/game-lobby.component.ts
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AI_GENERALS } from '@engine/ai/ai-bot';
 import { MapVariant } from '@engine/map/map.models';
-import { AiGeneralId, GameSettings, MAX_PLAYERS, PlayerConfig } from '@engine/models/game.models';
+import { AiGeneralId, GameSettings, MAX_PLAYERS } from '@engine/models/game.models';
+import { matchPreset, RULE_PRESETS, RulePresetId } from '@engine/models/rule-presets';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { SavedGameRecord } from '@services/storage/game-storage.service';
 import { LobbySlotInfo } from '@services/network/p2p.models';
 import { PwaInstallerService } from '@services/pwa/pwa-installer.service';
+import { MessageKey, translate } from '@app/i18n/translate';
+import { TranslatePipe } from '@app/i18n/translate.pipe';
 
+/** Seat colors, in order: red, blue, green, yellow, purple, orange, pink, teal. */
 const PALETTE = [
-  '#ef4444', // Rosso
-  '#3b82f6', // Blu
-  '#22c55e', // Verde
-  '#eab308', // Giallo
-  '#a855f7', // Viola
-  '#f97316', // Arancione
-  '#ec4899', // Rosa
-  '#14b8a6', // Turchese
+  '#ef4444',
+  '#3b82f6',
+  '#22c55e',
+  '#eab308',
+  '#a855f7',
+  '#f97316',
+  '#ec4899',
+  '#14b8a6',
 ];
 
-/** Lobby choices for each GameSettings field (SPEC 4.1). */
+/** Lobby choices for each GameSettings field (SPEC 4.1), labeled by catalog key. */
 const SETTING_OPTIONS = {
   territoryAllocation: [
-    { value: 'RANDOM', label: 'Casuale' },
-    { value: 'GRAB', label: 'A turno (Grab)' },
-    { value: 'ELECTION', label: 'Elezione (asta pubblica)' },
+    { value: 'RANDOM', label: 'settings.territoryAllocation.RANDOM' },
+    { value: 'GRAB', label: 'settings.territoryAllocation.GRAB' },
+    { value: 'ELECTION', label: 'settings.territoryAllocation.ELECTION' },
   ],
   initialDeployment: [
-    { value: 'AUTOMATIC', label: 'Automatico' },
-    { value: 'MANUAL', label: 'Manuale' },
+    { value: 'AUTOMATIC', label: 'settings.initialDeployment.AUTOMATIC' },
+    { value: 'MANUAL', label: 'settings.initialDeployment.MANUAL' },
+    { value: 'ROUND_ROBIN_3', label: 'settings.initialDeployment.ROUND_ROBIN_3' },
+  ],
+  deployCap: [
+    { value: 'NONE', label: 'settings.deployCap.NONE' },
+    { value: 'FRIENDLY_NEIGHBORS', label: 'settings.deployCap.FRIENDLY_NEIGHBORS' },
   ],
   cardTradeMode: [
-    { value: 'ASCENDING', label: 'Crescente (4, 6, 8, 10...)' },
-    { value: 'FIXED_SET', label: 'Fisso per combinazione (4/6/8/10)' },
+    { value: 'ASCENDING', label: 'settings.cardTradeMode.ASCENDING' },
+    { value: 'FIXED_SET', label: 'settings.cardTradeMode.FIXED_SET' },
   ],
   victoryCondition: [
-    { value: 'DOMINATION_100', label: 'Dominio totale' },
-    { value: 'DOMINATION_80', label: 'Dominio 80%' },
-    { value: 'DOMINATION_60', label: 'Dominio 60%' },
-    { value: 'MISSION', label: 'Missione segreta' },
-    { value: 'CAPITAL', label: 'Capitali' },
+    { value: 'DOMINATION_100', label: 'settings.victoryCondition.DOMINATION_100' },
+    { value: 'DOMINATION_80', label: 'settings.victoryCondition.DOMINATION_80' },
+    { value: 'DOMINATION_60', label: 'settings.victoryCondition.DOMINATION_60' },
+    { value: 'MISSION', label: 'settings.victoryCondition.MISSION' },
+    { value: 'CAPITAL', label: 'settings.victoryCondition.CAPITAL' },
   ],
-} as const;
+} as const satisfies {
+  [K in keyof GameSettings]: readonly { value: GameSettings[K]; label: MessageKey }[];
+};
+
+/** Short map name shown on each save. */
+const SAVE_MAP_LABELS: Record<MapVariant, MessageKey> = {
+  RISK_II_48: 'lobby.saves.map.RISK_II_48',
+  CLASSIC_42: 'lobby.saves.map.CLASSIC_42',
+};
+
+/** Player counts of the original board game. */
+const ORIGINAL_MIN_PLAYERS = 3;
+const ORIGINAL_MAX_PLAYERS = 6;
 
 @Component({
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslatePipe],
   selector: 'app-game-lobby',
   styleUrl: './game-lobby.component.scss',
   templateUrl: './game-lobby.component.html',
 })
+/** Lobby: rule presets, match settings, player seats, P2P room and saves. */
 export class GameLobbyComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly pwa = inject(PwaInstallerService);
   readonly generalsList = Object.values(AI_GENERALS);
   readonly maxPlayers = MAX_PLAYERS;
   readonly settingOptions = SETTING_OPTIONS;
+  readonly saveMapLabels = SAVE_MAP_LABELS;
+  readonly originalPlayerCount = { min: ORIGINAL_MIN_PLAYERS, max: ORIGINAL_MAX_PLAYERS };
 
-  myPlayerName = 'Comandante';
+  /** The preset the lobby values match, or CUSTOM. */
+  readonly activePreset = computed(() =>
+    matchPreset(this.gateway.lobbyMapVariant(), this.gateway.lobbySettings()),
+  );
+
+  /** Whether RISIKO_CLASSIC runs with a player count the original game does not allow. */
+  readonly isPlayerCountUnoriginal = computed(() => {
+    const count = this.gateway.lobbySlots().length;
+
+    return (
+      this.activePreset() === 'RISIKO_CLASSIC' &&
+      (count < ORIGINAL_MIN_PLAYERS || count > ORIGINAL_MAX_PLAYERS)
+    );
+  });
+
+  myPlayerName = translate('players.commander');
   joinCodeInput = '';
   manualSaveTitle = '';
+
+  /** Sets the map and every setting of a preset in one step. */
+  applyPreset(id: RulePresetId): void {
+    const preset = RULE_PRESETS[id];
+
+    this.gateway.lobbyMapVariant.set(preset.mapVariant);
+    this.gateway.lobbySettings.set({ ...preset.settings });
+    this.gateway.broadcastLobbyFromHost();
+  }
 
   setVariant(v: MapVariant): void {
     this.gateway.lobbyMapVariant.set(v);
@@ -69,21 +117,24 @@ export class GameLobbyComponent {
 
   addPlayerSlot(isAi: boolean): void {
     const current = this.gateway.lobbySlots();
-    if (current.length >= MAX_PLAYERS) return;
+
+    if (current.length >= MAX_PLAYERS) {
+      return;
+    }
 
     const idx = current.length;
     const color = PALETTE[idx % PALETTE.length];
     const newSlot: LobbySlotInfo = isAi
       ? {
           id: `p${idx + 1}`,
-          name: 'Brigadier Campbell',
+          name: translate('players.ai.CAMPBELL'),
           color,
           isAi: true,
           aiGeneralId: 'CAMPBELL',
         }
       : {
           id: `p${idx + 1}`,
-          name: `Giocatore ${idx + 1}`,
+          name: translate('players.numbered', { number: idx + 1 }),
           color,
           isAi: false,
         };
@@ -94,10 +145,15 @@ export class GameLobbyComponent {
 
   removePlayerSlot(index: number): void {
     const current = this.gateway.lobbySlots();
-    if (current.length <= 2) return;
+
+    if (current.length <= 2) {
+      return;
+    }
+
     const filtered = current
       .filter((_, idx) => idx !== index)
       .map((s, idx) => ({ ...s, id: `p${idx + 1}` }));
+
     this.gateway.lobbySlots.set(filtered);
     this.gateway.broadcastLobbyFromHost();
   }
@@ -112,10 +168,12 @@ export class GameLobbyComponent {
       slot.assignedClientSecretId = undefined;
       slot.isOnlineConnected = false;
       const gen = AI_GENERALS[slot.aiGeneralId];
+
       if (gen) {
         slot.name = gen.title.split(' (')[0];
       }
     }
+
     this.gateway.broadcastLobbyFromHost();
   }
 
@@ -140,8 +198,9 @@ export class GameLobbyComponent {
     const cleanSlots: LobbySlotInfo[] = this.gateway.lobbySlots().map((p, idx) => ({
       ...p,
       id: `p${idx + 1}`,
-      name: p.name.trim() || `Giocatore ${idx + 1}`,
+      name: p.name.trim() || translate('players.numbered', { number: idx + 1 }),
     }));
+
     this.gateway.lobbySlots.set(cleanSlots);
     this.gateway.broadcastLobbyFromHost();
     this.gateway.startNewGame(this.gateway.lobbyMapVariant(), cleanSlots);

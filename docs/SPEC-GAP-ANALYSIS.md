@@ -1,14 +1,15 @@
 # SPEC gap analysis
 
-This page compares version 0.2.0 with [SPEC.md](SPEC.md) and lists known issues.
+This page compares version 0.3.0 with [SPEC.md](SPEC.md) and lists known issues.
 The fix plan is in [plans/_fix-known-issues.md](plans/_fix-known-issues.md).
+The comparison with the original Risiko! board game rules is in [RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md).
 
 ## Roadmap status (SPEC section 11)
 
 | Epic | Goal | Status | Notes |
 | --- | --- | --- | --- |
 | 1 | Engine, PRNG, 48 territory graph | Done | Graph, Mulberry32, models, and the DoD tests for graph symmetry on both maps and PRNG reproducibility. |
-| 2 | Classic state machine and d6 combat | Done | RANDOM, GRAB and ELECTION setup, manual deployment, reinforce, trade, attack, occupy, move, elimination and all SPEC 4.1 goals work. The DoD test plays a scripted game to `GAME_OVER` through `dispatch` only. |
+| 2 | Classic state machine and d6 combat | Done | RANDOM, GRAB and ELECTION setup, manual and 3-at-a-time deployment, reinforce, trade, attack, occupy, move, elimination and all SPEC 4.1 goals work, with immediate victory. The DoD test plays a scripted game to `GAME_OVER` through `dispatch` only. |
 | 3 | Same-Time mode and d12 dice | Not started | No I-COM, no simultaneous phases, no colored dice. |
 | 4 | PWA and SVG map | Partial | PWA, HotSeat and the SVG board work. The five map views are missing. |
 | 5 | 16 AI generals in a Web Worker, tournament | Partial | 4 generals run on the main thread with timers. No tournament. |
@@ -20,13 +21,16 @@ The fix plan is in [plans/_fix-known-issues.md](plans/_fix-known-issues.md).
 | --- | --- | --- | --- |
 | Phase names | `CLASSIC_REINFORCE`, `CLASSIC_ATTACK`... | `DEPLOY`, `ATTACK`, `OCCUPY`, `FORTIFY` | Naming. |
 | AI generals | 16 named profiles with 6 parameters (7.2) | 4 profiles with 3 parameters. `MARLBOROUGH` is not in SPEC | Divergence. |
-| Settings | `GameSettings` with `gameMode` and `extraTerritories` (4.1) | No `gameMode`; the map variant stands for `extraTerritories` `NONE` or `ALL`; the other four settings are complete | Partial. |
+| Settings | `GameSettings` with `gameMode` and `extraTerritories` (4.1) | No `gameMode`; the map variant stands for `extraTerritories` `NONE` or `ALL`; the other five settings, `deployCap` included, are complete | Partial. |
 | Gateway | `GameSessionGateway` interface with local and WebRTC versions (2.1) | Interface and token, one `LocalSessionGateway` with a separate `PeerTransport` | Partial. |
 | Storage | `saved_matches` table, profiles, tournament (9.1) | `savedGames` table only | Partial. |
 | TURN | Configurable credentials (9.2) | STUN only | Missing. |
 
-The house rules of [ADR 006](adr/006-apply-risk-ii-house-rules-for-reinforcements-and-tactical-moves.md) and the per-card +2 bonus
-are now written into SPEC 5.1 to 5.3, so they are no longer differences.
+SPEC 4.1 and 5.1 to 5.2 now follow the decision log of [RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md):
+the `RISIKO_CLASSIC` and house presets, the original reinforcement formula, `FIXED_SET` values, one set per turn,
+no forced trade, inherited cards for the next turn, a first player drawn from the seed and immediate victory.
+The deploy cap of [ADR 006](adr/006-apply-risk-ii-house-rules-for-reinforcements-and-tactical-moves.md) is now the `deployCap` setting.
+The single-source tactical move and the per-card +2 bonus stay in SPEC 5.1 and 5.3, so they are no longer differences.
 
 ## Known issues
 

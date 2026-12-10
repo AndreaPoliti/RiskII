@@ -23,7 +23,8 @@ No game server is needed: one browser hosts the match and the others connect to 
 
 ## Status
 
-Version 0.2.0 implements the Classic mode with the `GameSettings` of SPEC 4.1.
+Version 0.3.0 implements the Classic mode with the `GameSettings` of SPEC 4.1.
+The lobby offers two rule presets: Risiko! classic (the default) and the Risk II house rules.
 Two settings are missing: `gameMode` and a custom choice of the extra islands.
 [docs/SPEC.md](docs/SPEC.md) also plans Same-Time mode, I-COM diplomacy, 16 historical generals,
 a tournament and five map views. These are not built yet.
@@ -62,6 +63,7 @@ pnpm watch                    # development build in watch mode
 | [docs/PERSISTENCE-AND-PWA.md](docs/PERSISTENCE-AND-PWA.md) | Saves, IndexedDB schema, service worker and install. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Toolchain, tests, hooks, releases and deployment. |
 | [docs/SPEC-GAP-ANALYSIS.md](docs/SPEC-GAP-ANALYSIS.md) | Roadmap status, rule differences and known issues. |
+| [docs/RISIKO-ALIGNMENT.md](docs/RISIKO-ALIGNMENT.md) | Every feature compared with the original Risiko! rules, and the decisions taken. |
 | [docs/adr/](docs/adr/) | Architecture decision records. |
 | [docs/plans/](docs/plans/) | Development plans. |
 

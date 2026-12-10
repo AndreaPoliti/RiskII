@@ -4,6 +4,7 @@ import { RiskEngine } from '@engine/risk-engine';
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 import { GameStorageService } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { translate } from '@app/i18n/translate';
 import { HotSeatHandoffComponent } from './hot-seat-handoff.component';
 
 const TWO_HUMANS: PlayerConfig[] = [
@@ -70,5 +71,22 @@ describe('HotSeatHandoffComponent', () => {
 
     expect(gateway.hotSeatHandoffPlayer()).toBeNull();
     expect(element.querySelector('dialog')!.open).toBe(false);
+  });
+
+  it('reads its title, body and button from the catalog', async () => {
+    startTwoHumanGame();
+    const fixture = TestBed.createComponent(HotSeatHandoffComponent);
+    await fixture.whenStable();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('dialog')!;
+
+    expect(dialog.querySelector('h2')!.textContent!.trim()).toBe(
+      translate('handoff.title', { name: 'Uno' }),
+    );
+    expect(dialog.querySelector('p')!.textContent!.trim()).toBe(
+      translate('handoff.body', { name: 'Uno' }),
+    );
+    expect(dialog.querySelector('button')!.textContent!.trim()).toBe(
+      translate('handoff.confirm', { name: 'Uno' }),
+    );
   });
 });

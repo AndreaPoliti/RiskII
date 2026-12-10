@@ -3,6 +3,7 @@ import { DEFAULT_GAME_SETTINGS, PlayerConfig } from '@engine/models/game.models'
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 import { GameStorageService } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { translate } from '@app/i18n/translate';
 import { ElectionAuctionComponent } from './election-auction.component';
 
 const TWO_HUMANS: PlayerConfig[] = [
@@ -55,5 +56,25 @@ describe('ElectionAuctionComponent', () => {
     const { element } = await render();
     expect(element.querySelectorAll('[class]').length).toBe(0);
     expect(element.querySelectorAll('[style]').length).toBe(0);
+  });
+
+  it('reads its labels from the catalog', async () => {
+    const { gateway, element } = await render();
+    const auction = gateway.state().auction!;
+    const budget = auction.budgets['p1'];
+
+    expect(element.querySelector('h3')!.textContent!.trim()).toBe(translate('auction.title'));
+    expect(element.querySelector('[data-part="lots-left"]')!.textContent!.trim()).toBe(
+      translate('auction.lotsLeft', { count: auction.queue.length + 1 }),
+    );
+    expect(element.querySelector('[data-part="lot"]')!.textContent).toContain(
+      translate('auction.noBids'),
+    );
+    expect(element.querySelector('[data-part="budget"]')!.textContent!.trim()).toBe(
+      translate('auction.points', { count: budget }),
+    );
+    expect(element.querySelector('[data-part="budgets"]')!.getAttribute('aria-label')).toBe(
+      translate('auction.budgetsLabel'),
+    );
   });
 });
