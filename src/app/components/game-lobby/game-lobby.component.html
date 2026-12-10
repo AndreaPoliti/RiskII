@@ -1,10 +1,9 @@
 <div data-part="backdrop">
-  <div data-part="modal">
-    <!-- HEADER -->
+  <section data-part="modal">
     <header data-part="lobby-header">
       <div data-part="header-group">
         <span data-part="brand-badge">RISIK II</span>
-        <h2>Comando Strategico — LobbyLocale & P2P Online</h2>
+        <h2>{{ 'lobby.title' | translate }}</h2>
       </div>
       <div data-part="header-group">
         <span data-part="net-pill" [attr.data-mode]="gateway.networkMode()">
@@ -12,40 +11,43 @@
         </span>
         @if (pwa.canInstall()) {
           <button type="button" data-part="btn-host" (click)="pwa.installPwa()">
-            💻 Installa App su PC
+            {{ 'lobby.installApp' | translate }}
           </button>
         }
         <span data-part="net-pill">
-          {{ pwa.isOnline() ? '🌐 Rete Attiva' : '✈️ Modalità Offline Pronta' }}
+          {{ (pwa.isOnline() ? 'lobby.networkOnline' : 'lobby.networkOffline') | translate }}
         </span>
         <button type="button" data-part="btn-resume" (click)="gateway.resumeCurrentGame()">
-          Torna alla Mappa &times;
+          {{ 'lobby.backToMap' | translate }} &times;
         </button>
       </div>
     </header>
 
-    <!-- BARRA MULTIPLAYER P2P (WebRTC) -->
+    <!-- P2P multiplayer bar (WebRTC) -->
     <section data-part="p2p-bar">
       @if (gateway.networkMode() === 'OFFLINE') {
         <div data-part="p2p-controls">
           <div data-part="p2p-group">
-            <span data-part="p2p-label">Il tuo Nome:</span>
+            <label data-part="p2p-label" for="p2p-player-name">{{
+              'lobby.p2p.yourName' | translate
+            }}</label>
             <input
+              id="p2p-player-name"
               type="text"
               [(ngModel)]="myPlayerName"
               data-part="p2p-input"
-              placeholder="Es. Andrea"
+              [placeholder]="'lobby.p2p.namePlaceholder' | translate"
             />
             <button
               type="button"
               data-part="btn-host"
               (click)="gateway.hostOnlineRoom(myPlayerName)"
             >
-              📡 Crea Stanza Online (Host)
+              {{ 'lobby.p2p.host' | translate }}
             </button>
           </div>
 
-          <div data-part="p2p-divider">oppure</div>
+          <div data-part="p2p-divider">{{ 'lobby.p2p.or' | translate }}</div>
 
           <div data-part="p2p-group">
             <input
@@ -53,46 +55,49 @@
               [(ngModel)]="joinCodeInput"
               data-part="p2p-input"
               data-variant="code"
-              placeholder="Codice (es. RSK-4821)"
+              aria-label="{{ 'lobby.p2p.codeLabel' | translate }}"
+              [placeholder]="'lobby.p2p.codePlaceholder' | translate"
             />
             <button
               type="button"
               data-part="btn-join"
               (click)="gateway.joinOnlineRoom(joinCodeInput, myPlayerName)"
             >
-              🔗 Entra nella Stanza (Guest)
+              {{ 'lobby.p2p.join' | translate }}
             </button>
           </div>
         </div>
       } @else {
         <div data-part="p2p-active-bar">
           <div>
-            <strong>Codice Stanza P2P:</strong>
+            <strong>{{ 'lobby.p2p.roomCode' | translate }}</strong>
             <span data-part="room-code-badge">{{ gateway.roomCode() }}</span>
             <span data-part="p2p-hint">
-              Condividi questo codice con i tuoi amici. Il tuo slot assegnato è:
-              <strong>{{ gateway.localPlayerId() ?? 'In attesa...' }}</strong>
+              {{ 'lobby.p2p.shareHint' | translate }}
+              <strong>{{
+                gateway.localPlayerId() ?? ('lobby.p2p.waitingSlot' | translate)
+              }}</strong>
             </span>
           </div>
           <button type="button" data-part="btn-disconnect" (click)="gateway.disconnectNetwork()">
-            Disconnetti P2P (Torna Offline)
+            {{ 'lobby.p2p.disconnect' | translate }}
           </button>
         </div>
       }
     </section>
 
     <div data-part="lobby-columns">
-      <!-- COLONNA SINISTRA: CONFIGURA PARTITA & SLOT GIOCATORI -->
+      <!-- Left column: match setup and player seats -->
       <section data-part="lobby-card" data-column="setup">
         <h3>
-          ⚔️ Configurazione Partita
+          {{ 'lobby.setupTitle' | translate }}
           @if (gateway.networkMode() === 'GUEST') {
-            <span data-part="guest-lock-tag">(Controllata dall'Host)</span>
+            <span data-part="guest-lock-tag">{{ 'lobby.hostControlled' | translate }}</span>
           }
         </h3>
 
         <fieldset data-part="presets" [disabled]="gateway.networkMode() === 'GUEST'">
-          <legend data-part="field-label">Regolamento:</legend>
+          <legend data-part="field-label">{{ 'lobby.presets.legend' | translate }}</legend>
           <label for="preset-RISIKO_CLASSIC">
             <input
               type="radio"
@@ -102,7 +107,7 @@
               [checked]="activePreset() === 'RISIKO_CLASSIC'"
               (change)="applyPreset('RISIKO_CLASSIC')"
             />
-            Risiko! classico
+            {{ 'lobby.presets.RISIKO_CLASSIC' | translate }}
           </label>
           <label for="preset-HOUSE">
             <input
@@ -113,7 +118,7 @@
               [checked]="activePreset() === 'HOUSE'"
               (change)="applyPreset('HOUSE')"
             />
-            Regole della casa
+            {{ 'lobby.presets.HOUSE' | translate }}
           </label>
           <label for="preset-CUSTOM">
             <input
@@ -124,19 +129,19 @@
               disabled
               [checked]="activePreset() === 'CUSTOM'"
             />
-            Personalizzato
+            {{ 'lobby.presets.CUSTOM' | translate }}
           </label>
           @if (isPlayerCountUnoriginal()) {
             <p data-part="preset-note" role="note">
-              Il Risiko! originale si gioca da 3 a 6 giocatori.
+              {{ 'lobby.presets.playerCountNote' | translate: originalPlayerCount }}
             </p>
           }
         </fieldset>
 
         <details data-part="advanced">
-          <summary>Impostazioni avanzate</summary>
+          <summary>{{ 'lobby.advanced' | translate }}</summary>
           <div data-part="field-group">
-            <span data-part="field-label">Variante Mappa:</span>
+            <span data-part="field-label">{{ 'lobby.mapVariant' | translate }}</span>
             <div data-part="variant-buttons">
               <button
                 type="button"
@@ -145,7 +150,7 @@
                 [attr.aria-pressed]="gateway.lobbyMapVariant() === 'RISK_II_48'"
                 (click)="setVariant('RISK_II_48')"
               >
-                🌍 Risk II Estesa (48 Territori + Rotte Marittime)
+                {{ 'lobby.variants.RISK_II_48' | translate }}
               </button>
               <button
                 type="button"
@@ -154,70 +159,70 @@
                 [attr.aria-pressed]="gateway.lobbyMapVariant() === 'CLASSIC_42'"
                 (click)="setVariant('CLASSIC_42')"
               >
-                🗺️ Classica (42 Territori)
+                {{ 'lobby.variants.CLASSIC_42' | translate }}
               </button>
             </div>
           </div>
 
           <fieldset data-part="settings" [disabled]="gateway.networkMode() === 'GUEST'">
-            <legend data-part="field-label">Regole della partita:</legend>
+            <legend data-part="field-label">{{ 'lobby.matchRules' | translate }}</legend>
             <label>
-              Assegnazione territori
+              {{ 'settings.territoryAllocation.label' | translate }}
               <select
                 name="territoryAllocation"
                 [ngModel]="gateway.lobbySettings().territoryAllocation"
                 (ngModelChange)="setSetting('territoryAllocation', $event)"
               >
                 @for (option of settingOptions.territoryAllocation; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                  <option [value]="option.value">{{ option.label | translate }}</option>
                 }
               </select>
             </label>
             <label>
-              Schieramento iniziale
+              {{ 'settings.initialDeployment.label' | translate }}
               <select
                 name="initialDeployment"
                 [ngModel]="gateway.lobbySettings().initialDeployment"
                 (ngModelChange)="setSetting('initialDeployment', $event)"
               >
                 @for (option of settingOptions.initialDeployment; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                  <option [value]="option.value">{{ option.label | translate }}</option>
                 }
               </select>
             </label>
             <label>
-              Limite rinforzi per territorio
+              {{ 'settings.deployCap.label' | translate }}
               <select
                 name="deployCap"
                 [ngModel]="gateway.lobbySettings().deployCap"
                 (ngModelChange)="setSetting('deployCap', $event)"
               >
                 @for (option of settingOptions.deployCap; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                  <option [value]="option.value">{{ option.label | translate }}</option>
                 }
               </select>
             </label>
             <label>
-              Valore dei tris
+              {{ 'settings.cardTradeMode.label' | translate }}
               <select
                 name="cardTradeMode"
                 [ngModel]="gateway.lobbySettings().cardTradeMode"
                 (ngModelChange)="setSetting('cardTradeMode', $event)"
               >
                 @for (option of settingOptions.cardTradeMode; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                  <option [value]="option.value">{{ option.label | translate }}</option>
                 }
               </select>
             </label>
             <label>
-              Obiettivo di vittoria
+              {{ 'settings.victoryCondition.label' | translate }}
               <select
                 name="victoryCondition"
                 [ngModel]="gateway.lobbySettings().victoryCondition"
                 (ngModelChange)="setSetting('victoryCondition', $event)"
               >
                 @for (option of settingOptions.victoryCondition; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                  <option [value]="option.value">{{ option.label | translate }}</option>
                 }
               </select>
             </label>
@@ -225,7 +230,9 @@
         </details>
 
         <div data-part="players-header">
-          <span>Slot Giocatori ({{ gateway.lobbySlots().length }}/{{ maxPlayers }})</span>
+          <span>{{
+            'lobby.slots.heading' | translate: { count: gateway.lobbySlots().length, max: maxPlayers }
+          }}</span>
           @if (gateway.networkMode() !== 'GUEST') {
             <div data-part="slot-actions">
               <button
@@ -234,7 +241,7 @@
                 [disabled]="gateway.lobbySlots().length >= maxPlayers"
                 (click)="addPlayerSlot(false)"
               >
-                + Umano
+                {{ 'lobby.slots.addHuman' | translate }}
               </button>
               <button
                 type="button"
@@ -242,7 +249,7 @@
                 [disabled]="gateway.lobbySlots().length >= maxPlayers"
                 (click)="addPlayerSlot(true)"
               >
-                + Generale IA
+                {{ 'lobby.slots.addAi' | translate }}
               </button>
             </div>
           }
@@ -265,7 +272,7 @@
                 (ngModelChange)="setSlotColor(i, $event)"
                 [disabled]="gateway.networkMode() === 'GUEST'"
                 data-part="color-picker"
-                aria-label="Colore"
+                aria-label="{{ 'lobby.slots.colorLabel' | translate }}"
               />
 
               <input
@@ -274,34 +281,37 @@
                 (ngModelChange)="onHostLobbyEdited()"
                 [disabled]="gateway.networkMode() === 'GUEST'"
                 data-part="name-input"
-                aria-label="Nome"
+                aria-label="{{ 'lobby.slots.nameLabel' | translate }}"
               />
 
               <select
                 data-part="type-select"
-                aria-label="Tipo"
+                aria-label="{{ 'lobby.slots.typeLabel' | translate }}"
                 [disabled]="gateway.networkMode() === 'GUEST'"
                 [ngModel]="slot.isAi ? slot.aiGeneralId : 'HUMAN'"
                 (ngModelChange)="onSlotTypeChange(slot, $event)"
               >
-                <option value="HUMAN">👤 Umano</option>
+                <option value="HUMAN">{{ 'lobby.slots.human' | translate }}</option>
                 @for (gen of generalsList; track gen.id) {
                   <option [value]="gen.id">🤖 {{ gen.title }}</option>
                 }
               </select>
 
-              <!-- Stato Connessione Online dello Slot -->
+              <!-- Online connection state of the seat -->
               @if (gateway.networkMode() !== 'OFFLINE' && !slot.isAi) {
                 <span
                   data-part="online-dot"
                   [attr.data-connected]="slot.isOnlineConnected ? '' : null"
-                  [title]="slot.isOnlineConnected ? 'Connesso via P2P' : 'Slot Umano Libero'"
+                  [title]="
+                    (slot.isOnlineConnected ? 'lobby.slots.connected' : 'lobby.slots.free')
+                      | translate
+                  "
                 >
                   {{ slot.isOnlineConnected ? '🟢' : '⚪' }}
                 </span>
               }
 
-              <!-- Pulsante per i Guest per prendere posto in uno slot -->
+              <!-- Lets a guest take a seat -->
               @if (
                 gateway.networkMode() === 'GUEST' &&
                 gateway.localPlayerId() !== slot.id &&
@@ -312,7 +322,7 @@
                   data-part="btn-claim"
                   (click)="gateway.claimLobbySlot(slot.id, myPlayerName)"
                 >
-                  Prendi Posto
+                  {{ 'lobby.slots.claim' | translate }}
                 </button>
               }
 
@@ -320,7 +330,7 @@
                 <button
                   type="button"
                   data-part="btn-remove"
-                  aria-label="Rimuovi slot"
+                  aria-label="{{ 'lobby.slots.remove' | translate }}"
                   [disabled]="gateway.lobbySlots().length <= 2"
                   (click)="removePlayerSlot(i)"
                 >
@@ -333,36 +343,34 @@
 
         @if (gateway.networkMode() !== 'GUEST') {
           <button type="button" data-part="btn-start-game" (click)="startConfiguredGame()">
-            🚀 Avvia Nuova Partita {{ gateway.networkMode() === 'HOST' ? 'Online per Tutti' : '' }}
+            {{ (gateway.networkMode() === 'HOST' ? 'lobby.startOnline' : 'lobby.start') | translate }}
           </button>
         } @else {
-          <p data-part="guest-waiting-box">
-            ⏳ In attesa che l'Host avvii la nuova partita o carichi un salvataggio...
-          </p>
+          <p data-part="guest-waiting-box">{{ 'lobby.guestWaiting' | translate }}</p>
         }
       </section>
 
-      <!-- COLONNA DESTRA: SALVATAGGI INDEXEDDB (GESTITI DALL'HOST O IN LOCALE) -->
+      <!-- Right column: IndexedDB saves, run by the host or locally -->
       <section data-part="lobby-card" data-column="saves">
-        <h3>💾 Partite Salvate (IndexedDB)</h3>
+        <h3>{{ 'lobby.saves.title' | translate }}</h3>
 
         @if (gateway.networkMode() !== 'GUEST') {
           <div data-part="save-current-box">
             <input
               type="text"
               [(ngModel)]="manualSaveTitle"
-              placeholder="Nome salvataggio (es. Campagna Amici)..."
+              [placeholder]="'lobby.saves.namePlaceholder' | translate"
               data-part="save-input"
-              aria-label="Nome salvataggio"
+              aria-label="{{ 'lobby.saves.nameLabel' | translate }}"
             />
             <button type="button" data-part="btn-save-manual" (click)="saveCurrent()">
-              Salva Attuale
+              {{ 'lobby.saves.saveCurrent' | translate }}
             </button>
           </div>
 
           <ul data-part="saves-list">
             @if (gateway.savedGames().length === 0) {
-              <li data-part="empty-saves">Nessun salvataggio presente su questo dispositivo.</li>
+              <li data-part="empty-saves">{{ 'lobby.saves.empty' | translate }}</li>
             }
 
             @for (save of gateway.savedGames(); track save.id) {
@@ -371,12 +379,13 @@
                   <div data-part="save-title-row">
                     <strong>{{ save.title }}</strong>
                     @if (save.id === 'autosave') {
-                      <span data-part="autosave-tag">AUTO</span>
+                      <span data-part="autosave-tag">{{ 'lobby.saves.autoTag' | translate }}</span>
                     }
                   </div>
                   <span data-part="save-details">
-                    Turno #{{ save.turnNumber }} &bull;
-                    {{ save.mapVariant === 'RISK_II_48' ? '48 Terr.' : '42 Terr.' }} &bull; Tocca a:
+                    {{ 'lobby.saves.turn' | translate: { turn: save.turnNumber } }} &bull;
+                    {{ saveMapLabels[save.mapVariant] | translate }} &bull;
+                    {{ 'lobby.saves.activePlayer' | translate }}
                     <strong>{{ save.activePlayerName }}</strong>
                   </span>
                   <time data-part="save-date">
@@ -386,12 +395,15 @@
 
                 <div data-part="save-buttons">
                   <button type="button" data-part="btn-load" (click)="gateway.loadSavedGame(save)">
-                    ▶ Carica {{ gateway.networkMode() === 'HOST' ? 'in Stanza' : '' }}
+                    {{
+                      (gateway.networkMode() === 'HOST' ? 'lobby.saves.loadInRoom' : 'lobby.saves.load')
+                        | translate
+                    }}
                   </button>
                   <button
                     type="button"
                     data-part="btn-delete"
-                    aria-label="Elimina salvataggio"
+                    aria-label="{{ 'lobby.saves.delete' | translate }}"
                     (click)="gateway.deleteSavedGame(save.id)"
                   >
                     🗑
@@ -402,11 +414,11 @@
           </ul>
         } @else {
           <p data-part="empty-saves">
-            I salvataggi sono gestiti dal database IndexedDB dell'Host.<br /><br />
-            Quando l'Host carica una partita salvata, la tua mappa si sincronizzerà automaticamente!
+            {{ 'lobby.saves.guestOwner' | translate }}<br /><br />
+            {{ 'lobby.saves.guestSync' | translate }}
           </p>
         }
       </section>
     </div>
-  </div>
+  </section>
 </div>

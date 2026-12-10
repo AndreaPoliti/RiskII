@@ -5,6 +5,7 @@ import { RiskEngine } from '@engine/risk-engine';
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 import { GameStorageService } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { translate } from '@app/i18n/translate';
 import { MapBoardComponent } from './map-board';
 
 /** Class tokens written by templates; Angular Forms adds its own ng-* status classes. */
@@ -189,5 +190,81 @@ describe('MapBoardComponent rule options', () => {
 
     const amount = element.querySelector<HTMLInputElement>('[data-part="num-input"]')!;
     expect(amount.max).toBe('3');
+    expect(amount.getAttribute('aria-label')).toBe(translate('setup.amountLabel'));
+  });
+});
+
+describe('MapBoardComponent text', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [MapBoardComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
+    }).compileComponents();
+  });
+
+  /** Loads a two-player CLASSIC_42 game in DEPLOY where the human p1 is active. */
+  async function renderDeploy(settings: Partial<GameSettings>) {
+    const fullState = RiskEngine.createNewGame({
+      mapVariant: 'CLASSIC_42',
+      players: [
+        { id: 'p1', name: 'Uno', color: '#ef4444', isAi: false },
+        { id: 'p2', name: 'Due', color: '#3b82f6', isAi: true, aiGeneralId: 'NAPOLEON' },
+      ],
+      seed: 5,
+      settings: { ...DEFAULT_GAME_SETTINGS, ...settings },
+    }).getFullState();
+    fullState.activePlayerIndex = 0;
+    fullState.phase = 'DEPLOY';
+    fullState.players[0].reinforcementsAvailable = 3;
+    TestBed.inject(LocalSessionGateway).loadSavedGame({
+      id: 'test',
+      title: 'test',
+      updatedAt: 0,
+      turnNumber: fullState.turnNumber,
+      mapVariant: fullState.mapVariant,
+      activePlayerName: 'Uno',
+      playersCount: 2,
+      fullState,
+    });
+    const fixture = TestBed.createComponent(MapBoardComponent);
+    await fixture.whenStable();
+
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  it('reads the phase, the victory goal and the lobby button from the catalog', async () => {
+    const { element } = await renderDeploy({ victoryCondition: 'MISSION' });
+
+    expect(element.querySelector('[data-part="phase-pill"]')!.textContent!.trim()).toBe(
+      translate('phases.DEPLOY'),
+    );
+    expect(element.querySelector('[data-part="hud-top"]')!.textContent).toContain(
+      translate('settings.victoryCondition.MISSION'),
+    );
+    expect(element.querySelector('[data-part="lobby-toggle"]')!.textContent!.trim()).toBe(
+      translate('board.lobbyToggle'),
+    );
+  });
+
+  it('reads the deploy panel from the catalog', async () => {
+    const { element } = await renderDeploy({ deployCap: 'NONE' });
+    const panel = element.querySelector('[data-part="hud-bottom"]')!;
+
+    expect(panel.querySelector('h3')!.textContent).toContain(
+      translate('deploy.title', { name: 'Uno' }),
+    );
+    expect(panel.querySelector('[data-part="formula-hint"]')!.textContent!.trim()).toBe(
+      translate('deploy.noCapHint'),
+    );
+  });
+
+  it('writes the viewer mission from the catalog', async () => {
+    const { fixture, element } = await renderDeploy({ victoryCondition: 'MISSION' });
+    const mission = fixture.componentInstance.myMission()!;
+    const text = element.querySelector('[data-part="mission"] p')!.textContent!.trim();
+
+    expect(text).toBe(fixture.componentInstance.missionText(mission));
+    expect(text.length).toBeGreaterThan(0);
   });
 });

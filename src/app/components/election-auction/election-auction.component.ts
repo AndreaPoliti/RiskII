@@ -2,16 +2,18 @@
 import { Component, computed, inject } from '@angular/core';
 import { buildMapGraph } from '@engine/map/map-graph.helper';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
+import { TranslatePipe } from '@app/i18n/translate.pipe';
 
-/**
- * ELECTION allocation: the open auction of one territory at a time.
- * Everyone sees the high bid; each human raises by 5 or 10 points.
- */
 @Component({
+  imports: [TranslatePipe],
   selector: 'app-election-auction',
   styleUrl: './election-auction.component.scss',
   templateUrl: './election-auction.component.html',
 })
+/**
+ * ELECTION allocation: the open auction of one territory at a time.
+ * Everyone sees the high bid; each human raises by 5 or 10 points.
+ */
 export class ElectionAuctionComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
 

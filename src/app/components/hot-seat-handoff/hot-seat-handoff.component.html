@@ -1,11 +1,9 @@
 <dialog #dialog aria-labelledby="hot-seat-handoff-title" (cancel)="preventCancel($event)">
   @if (gateway.hotSeatHandoffPlayer(); as player) {
-    <h2 id="hot-seat-handoff-title">Passa il dispositivo a {{ player.name }}</h2>
-    <p>
-      Le carte restano coperte finché {{ player.name }} non conferma di essere davanti allo schermo.
-    </p>
+    <h2 id="hot-seat-handoff-title">{{ 'handoff.title' | translate: { name: player.name } }}</h2>
+    <p>{{ 'handoff.body' | translate: { name: player.name } }}</p>
     <button type="button" (click)="gateway.confirmHotSeatHandoff()">
-      Sono {{ player.name }}: mostra le mie carte
+      {{ 'handoff.confirm' | translate: { name: player.name } }}
     </button>
   }
 </dialog>

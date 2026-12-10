@@ -1,24 +1,27 @@
 @if (auction(); as lot) {
   <section aria-labelledby="auction-title">
     <header data-part="auction-header">
-      <h3 id="auction-title">🗳️ Elezione: asta pubblica dei territori</h3>
-      <span data-part="lots-left">Lotti rimasti: {{ lot.queue.length + 1 }}</span>
+      <h3 id="auction-title">{{ 'auction.title' | translate }}</h3>
+      <span data-part="lots-left">{{
+        'auction.lotsLeft' | translate: { count: lot.queue.length + 1 }
+      }}</span>
     </header>
 
     <p data-part="lot" [attr.data-territory]="lot.currentTerritoryId">
-      In vendita: <strong>{{ lotName() }}</strong> &bull; Offerta:
+      {{ 'auction.onSale' | translate }} <strong>{{ lotName() }}</strong> &bull;
+      {{ 'auction.highBid' | translate }}
       <strong>{{ lot.highBid }}</strong>
       @if (highBidder(); as bidder) {
-        di <span data-part="dot" [attr.data-player]="bidder.id"></span>
-        <strong>{{ bidder.name }}</strong>
+        <span data-part="dot" [attr.data-player]="bidder.id"></span>
+        <strong>{{ 'auction.highBidBy' | translate: { name: bidder.name } }}</strong>
       } @else {
-        (nessuna offerta)
+        {{ 'auction.noBids' | translate }}
       }
     </p>
 
     @if (gateway.auctionCountdown(); as seconds) {
       <p data-part="countdown" role="timer" aria-live="assertive">
-        Aggiudicazione tra {{ seconds }}...
+        {{ 'auction.countdown' | translate: { seconds } }}
       </p>
     }
 
@@ -27,7 +30,9 @@
         <li data-part="bidder" [attr.data-player]="player.id">
           <span data-part="dot" [attr.data-player]="player.id"></span>
           <strong>{{ player.name }}</strong>
-          <span data-part="budget">{{ budgetOf(player.id) }} punti</span>
+          <span data-part="budget">{{
+            'auction.points' | translate: { count: budgetOf(player.id) }
+          }}</span>
           <button
             type="button"
             data-raise="5"
@@ -48,7 +53,7 @@
       }
     </ul>
 
-    <ul data-part="budgets" aria-label="Punti rimasti">
+    <ul data-part="budgets" aria-label="{{ 'auction.budgetsLabel' | translate }}">
       @for (player of players(); track player.id) {
         <li [attr.data-player]="player.id">
           <span data-part="dot" [attr.data-player]="player.id"></span>

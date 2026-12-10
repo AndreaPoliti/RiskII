@@ -3,6 +3,7 @@ import { RULE_PRESETS } from '@engine/models/rule-presets';
 import { LocalSessionGateway } from '@services/gateway/local-session.gateway';
 import { GameStorageService } from '@services/storage/game-storage.service';
 import { FakeGameStorage } from '@services/storage/fake-game-storage';
+import { translate } from '@app/i18n/translate';
 import { GameLobbyComponent } from './game-lobby.component';
 
 /** Class tokens written by templates; Angular Forms adds its own ng-* status classes. */
@@ -160,7 +161,9 @@ describe('GameLobbyComponent rule presets', () => {
 
     component.removePlayerSlot(2);
     await fixture.whenStable();
-    expect(note()?.textContent).toContain('3 a 6');
+    expect(note()?.textContent?.trim()).toBe(
+      translate('lobby.presets.playerCountNote', { min: 3, max: 6 }),
+    );
 
     component.applyPreset('HOUSE');
     await fixture.whenStable();
@@ -176,5 +179,47 @@ describe('GameLobbyComponent rule presets', () => {
     expect(element.querySelector<HTMLFieldSetElement>('fieldset[data-part="presets"]')!.disabled).toBe(
       true,
     );
+  });
+});
+
+describe('GameLobbyComponent text', () => {
+  beforeEach(async () => {
+    window.matchMedia ??= () => ({ matches: false }) as MediaQueryList;
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [GameLobbyComponent],
+      providers: [{ provide: GameStorageService, useClass: FakeGameStorage }],
+    }).compileComponents();
+  });
+
+  it('reads its headings, preset names and option labels from the catalog', async () => {
+    const fixture = TestBed.createComponent(GameLobbyComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const presetLabel = (id: string) =>
+      element.querySelector(`label[for="preset-${id}"]`)!.textContent!.trim();
+    const victoryOptions = [
+      ...element.querySelectorAll<HTMLOptionElement>('select[name="victoryCondition"] option'),
+    ].map((option) => option.textContent!.trim());
+
+    expect(element.querySelector('h2')!.textContent!.trim()).toBe(translate('lobby.title'));
+    expect(presetLabel('RISIKO_CLASSIC')).toBe(translate('lobby.presets.RISIKO_CLASSIC'));
+    expect(presetLabel('HOUSE')).toBe(translate('lobby.presets.HOUSE'));
+    expect(presetLabel('CUSTOM')).toBe(translate('lobby.presets.CUSTOM'));
+    expect(victoryOptions).toContain(translate('settings.victoryCondition.MISSION'));
+    expect(element.querySelector('details summary')!.textContent!.trim()).toBe(
+      translate('lobby.advanced'),
+    );
+  });
+
+  it('names new human seats from the catalog', async () => {
+    const fixture = TestBed.createComponent(GameLobbyComponent);
+    await fixture.whenStable();
+    const gateway = fixture.componentInstance.gateway;
+
+    gateway.lobbySlots.set(gateway.lobbySlots().slice(0, 2));
+    fixture.componentInstance.addPlayerSlot(false);
+
+    expect(gateway.lobbySlots()[2].name).toBe(translate('players.numbered', { number: 3 }));
   });
 });

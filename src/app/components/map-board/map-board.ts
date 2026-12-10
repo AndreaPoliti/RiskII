@@ -5,20 +5,35 @@ import { FormsModule } from '@angular/forms';
 import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.helper';
 import { MapVariant, TerritoryId, TerritoryNode } from '@engine/map/map.models';
 import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
-import { MissionCard, VictoryCondition } from '@engine/models/game.models';
+import { MissionCard, TurnPhase, VictoryCondition } from '@engine/models/game.models';
 import {
   getTerritoryDeployQuota,
   TerritoryDeployQuotaInfo,
 } from '@engine/rules/reinforcements.helper';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
+import { formatList, MessageKey, translate } from '@app/i18n/translate';
+import { TranslatePipe } from '@app/i18n/translate.pipe';
 import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
 
-const VICTORY_LABELS: Record<VictoryCondition, string> = {
-  DOMINATION_100: 'Dominio totale',
-  DOMINATION_80: 'Dominio 80%',
-  DOMINATION_60: 'Dominio 60%',
-  MISSION: 'Missione segreta',
-  CAPITAL: 'Capitali',
+/** Catalog key of each victory goal, shared with the lobby options. */
+const VICTORY_LABELS: Record<VictoryCondition, MessageKey> = {
+  DOMINATION_100: 'settings.victoryCondition.DOMINATION_100',
+  DOMINATION_80: 'settings.victoryCondition.DOMINATION_80',
+  DOMINATION_60: 'settings.victoryCondition.DOMINATION_60',
+  MISSION: 'settings.victoryCondition.MISSION',
+  CAPITAL: 'settings.victoryCondition.CAPITAL',
+};
+
+/** Catalog key of each phase label in the HUD. */
+const PHASE_LABELS: Record<TurnPhase, MessageKey> = {
+  SETUP_ALLOCATION: 'phases.SETUP_ALLOCATION',
+  SETUP_CAPITAL: 'phases.SETUP_CAPITAL',
+  SETUP_DEPLOYMENT: 'phases.SETUP_DEPLOYMENT',
+  DEPLOY: 'phases.DEPLOY',
+  ATTACK: 'phases.ATTACK',
+  OCCUPY: 'phases.OCCUPY',
+  FORTIFY: 'phases.FORTIFY',
+  GAME_OVER: 'phases.GAME_OVER',
 };
 
 interface EdgeLine {
@@ -31,18 +46,21 @@ interface EdgeLine {
   isHighlighted: boolean;
 }
 
-
 /** Armies per step under ROUND_ROBIN_3 (D4). */
 const ROUND_ROBIN_STEP = 3;
+
 @Component({
-  imports: [CommonModule, FormsModule, ElectionAuctionComponent],
+  imports: [CommonModule, FormsModule, ElectionAuctionComponent, TranslatePipe],
   selector: 'app-map-board',
   styleUrls: ['./map-board.scss', './map-board-combat.scss'],
   templateUrl: './map-board.html',
 })
+/** Game board: HUD, SVG map, combat report and the panel of the current phase. */
 export class MapBoardComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly Math = Math;
+  readonly phaseLabels = PHASE_LABELS;
+  readonly roundRobinStep = ROUND_ROBIN_STEP;
 
   readonly gameState = this.gateway.state;
   readonly activePlayer = this.gateway.activePlayer;
@@ -50,17 +68,17 @@ export class MapBoardComponent {
   readonly sourceId = signal<TerritoryId | null>(null);
   readonly targetId = signal<TerritoryId | null>(null);
 
-  // Quantità selezionate tramite Slider / Casella Numerica
+  // Amounts picked with the slider or the number box
   readonly deployAmount = signal<number>(1);
   readonly fortifyAmount = signal<number>(1);
   readonly occupyAmount = signal<number>(0);
 
-  // Controllo visibilità del Popup Centrale dei Dadi
+  // Which combat report the player closed
   readonly dismissedCombatId = signal<number | null>(null);
 
   readonly graph = computed(() => buildMapGraph(this.gameState().mapVariant));
 
-  // ================= SETUP E OBIETTIVI (SPEC 4.1) =================
+  // ================= SETUP AND GOALS (SPEC 4.1) =================
 
   readonly setupDeployAmount = signal<number>(1);
 
@@ -75,7 +93,11 @@ export class MapBoardComponent {
 
   readonly isCombatModalVisible = computed(() => {
     const cmb = this.gameState().lastCombat;
-    if (!cmb) return false;
+
+    if (!cmb) {
+      return false;
+    }
+
     return this.dismissedCombatId() !== cmb.id;
   });
 
@@ -83,27 +105,33 @@ export class MapBoardComponent {
   readonly nextTradeBonus = computed(() => {
     const s = this.gameState();
     const set = findValidCardSetInHand(this.activePlayer().cards, s.settings.cardTradeMode);
+
     return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
   });
 
   readonly availableCardSet = computed(() => {
     const p = this.activePlayer();
     const set = findValidCardSetInHand(p.cards, this.gameState().settings.cardTradeMode);
-    if (!set) return null;
+
+    if (!set) {
+      return null;
+    }
+
     return [set[0].id, set[1].id, set[2].id] as [string, string, string];
   });
 
   readonly sourceNode = computed(() => {
     const id = this.sourceId();
+
     return id ? (this.graph().territories[id] ?? null) : null;
   });
 
   readonly targetNode = computed(() => {
     const id = this.targetId();
+
     return id ? (this.graph().territories[id] ?? null) : null;
   });
 
-  /** Quota rinforzi (1 + confinanti amici) per il territorio selezionato in DEPLOY */
   /** Whether the 1 + friendly neighbors cap applies to DEPLOY (D3). */
   readonly isDeployCapped = computed(
     () => this.gameState().settings.deployCap === 'FRIENDLY_NEIGHBORS',
@@ -127,24 +155,34 @@ export class MapBoardComponent {
 
   readonly selectedDeployQuota = computed(() => {
     const id = this.sourceId();
-    if (!id || this.gameState().phase !== 'DEPLOY') return null;
+
+    if (!id || this.gameState().phase !== 'DEPLOY') {
+      return null;
+    }
+
     return this.getQuotaForTerritory(id);
   });
 
-  /** Numero massimo di armate trasferibili dal territorio di origine in FORTIFY */
+  /** Most armies the FORTIFY source can still send. */
   readonly maxFortifyTransferable = computed(() => {
     const src = this.sourceId();
-    if (!src) return 0;
+
+    if (!src) {
+      return 0;
+    }
+
     return Math.max(0, this.getArmies(src) - 1);
   });
 
   constructor() {
-    // Sincronizza automaticamente l'origine della fortificazione se è già stata vincolata nel turno
+    // Follows the FORTIFY source once the turn has locked it
     effect(() => {
       const s = this.gameState();
+
       if (s.phase === 'FORTIFY' && s.fortifySourceId) {
         this.sourceId.set(s.fortifySourceId);
       }
+
       if (s.phase === 'OCCUPY' && s.pendingOccupation) {
         this.occupyAmount.set(s.pendingOccupation.maxArmies);
       }
@@ -160,11 +198,18 @@ export class MapBoardComponent {
     for (const from of g.territoryList) {
       for (const toId of from.neighbors) {
         const pairKey = [from.id, toId].sort().join('--');
-        if (seen.has(pairKey)) continue;
+
+        if (seen.has(pairKey)) {
+          continue;
+        }
+
         seen.add(pairKey);
 
         const to = g.territories[toId];
-        if (!to) continue;
+
+        if (!to) {
+          continue;
+        }
 
         const isHighlighted = src === from.id || src === to.id;
         const dx = Math.abs(from.centroid.x - to.centroid.x);
@@ -172,6 +217,7 @@ export class MapBoardComponent {
         if (dx > 650) {
           const leftNode = from.centroid.x < to.centroid.x ? from : to;
           const rightNode = from.centroid.x < to.centroid.x ? to : from;
+
           result.push({
             key: `${pairKey}-left`,
             x1: leftNode.centroid.x,
@@ -203,11 +249,14 @@ export class MapBoardComponent {
         }
       }
     }
+
     return result;
   });
 
   onTerritoryClick(clickedId: TerritoryId): void {
-    if (!this.gateway.canActNow()) return;
+    if (!this.gateway.canActNow()) {
+      return;
+    }
 
     const state = this.gameState();
     const player = this.activePlayer();
@@ -215,17 +264,20 @@ export class MapBoardComponent {
 
     if (state.phase.startsWith('SETUP_')) {
       this.onSetupTerritoryClick(clickedId, clickedState.ownerId);
+
       return;
     }
 
-    // 1. DEPLOY: Seleziona il territorio e imposta lo slider al massimo consentito (o 1)
+    // 1. DEPLOY: select the territory and set the slider to the most allowed (or 1)
     if (state.phase === 'DEPLOY') {
       if (clickedState.ownerId === player.id) {
         this.sourceId.set(clickedId);
         this.targetId.set(null);
         const quota = this.getQuotaForTerritory(clickedId);
+
         this.deployAmount.set(Math.max(1, quota.remainingAllowed));
       }
+
       return;
     }
 
@@ -242,18 +294,22 @@ export class MapBoardComponent {
       ) {
         this.targetId.set(clickedId);
       }
+
       return;
     }
 
-    // 3. FORTIFY (Multi-destinazione da singola origine)
+    // 3. FORTIFY: several destinations from one source
     if (state.phase === 'FORTIFY') {
-      if (clickedState.ownerId !== player.id) return;
+      if (clickedState.ownerId !== player.id) {
+        return;
+      }
 
       const lockedSource = state.fortifySourceId;
 
       if (lockedSource) {
-        // L'origine è già bloccata: qualsiasi click su un vicino amico lo imposta come destinazione
+        // The source is locked: a click on a friendly neighbor makes it the destination
         this.sourceId.set(lockedSource);
+
         if (
           clickedId !== lockedSource &&
           areTerritoriesAdjacent(this.graph(), lockedSource, clickedId)
@@ -263,10 +319,11 @@ export class MapBoardComponent {
             Math.max(1, Math.min(this.fortifyAmount(), this.maxFortifyTransferable())),
           );
         }
+
         return;
       }
 
-      // Se l'origine non è ancora bloccata:
+      // The source is not locked yet
       if (!this.sourceId() || clickedId === this.sourceId()) {
         if (clickedState.armies >= 2) {
           this.sourceId.set(clickedId);
@@ -301,6 +358,7 @@ export class MapBoardComponent {
 
   setSetupDeployAmount(val: number): void {
     const max = this.setupStepLeft();
+
     this.setupDeployAmount.set(Math.max(1, Math.min(Math.floor(Number(val) || 1), max)));
   }
 
@@ -339,36 +397,39 @@ export class MapBoardComponent {
     return Object.keys(all).find((playerId) => all[playerId] === territoryId) ?? null;
   }
 
+  /** The mission card as one catalog sentence. */
   missionText(mission: MissionCard): string {
     switch (mission.kind) {
       case 'CONTINENTS': {
         const continents = this.graph().continents;
-        const names = mission.continentIds.map((id) => continents[id].name).join(' e ');
-        const extra = mission.extraContinents > 0 ? ' più un altro continente a scelta' : '';
+        const names = formatList(mission.continentIds.map((id) => continents[id].name));
+        const key: MessageKey =
+          mission.extraContinents > 0 ? 'mission.continentsPlusOne' : 'mission.continents';
 
-        return `Conquista ${names}${extra}.`;
+        return translate(key, { continents: names });
       }
 
       case 'TERRITORIES': {
-        const armies =
-          mission.minArmies > 1 ? ` con almeno ${mission.minArmies} armate ciascuno` : '';
-
-        return `Controlla ${mission.count} territori${armies}.`;
+        return mission.minArmies > 1
+          ? translate('mission.territoriesWithArmies', {
+              count: mission.count,
+              armies: mission.minArmies,
+            })
+          : translate('mission.territories', { count: mission.count });
       }
 
       case 'ELIMINATE': {
         const holderId = Object.keys(this.gameState().missions ?? {})[0];
         const target = this.gameState().players.find((p) => p.id === mission.targetPlayerId);
-        const fallback = `controlla ${mission.fallbackCount} territori`;
 
         return target && target.id !== holderId
-          ? `Elimina ${target.name}; se lo elimina un altro, ${fallback}.`
-          : `Obiettivo: ${fallback}.`;
+          ? translate('mission.eliminate', { name: target.name, count: mission.fallbackCount })
+          : translate('mission.fallback', { count: mission.fallbackCount });
       }
     }
   }
 
-  // ================= METODI DEPLOY =================
+  // ================= DEPLOY =================
 
   /** The DEPLOY quota of a territory; without the cap the whole pool fits anywhere (D3). */
   getQuotaForTerritory(territoryId: TerritoryId): TerritoryDeployQuotaInfo {
@@ -401,12 +462,16 @@ export class MapBoardComponent {
     const q = this.selectedDeployQuota();
     const max = q ? q.remainingAllowed : 1;
     const clamped = Math.max(1, Math.min(Math.floor(Number(val) || 1), max));
+
     this.deployAmount.set(clamped);
   }
 
   confirmDeploy(): void {
     const id = this.sourceId();
-    if (!id) return;
+
+    if (!id) {
+      return;
+    }
 
     const res = this.gateway.dispatch({
       type: 'DEPLOY_ARMIES',
@@ -417,18 +482,22 @@ export class MapBoardComponent {
 
     if (res.success && res.state.phase === 'DEPLOY') {
       const updatedQuota = this.getQuotaForTerritory(id);
+
       this.deployAmount.set(Math.max(1, updatedQuota.remainingAllowed));
     } else if (res.state.phase !== 'DEPLOY') {
       this.clearSelection();
     }
   }
 
-  // ================= METODI ATTACK & POPUP DADI =================
+  // ================= ATTACK AND COMBAT REPORT =================
 
   executeAttack(mode: 'SINGLE' | 'BLITZ', dice?: 1 | 2 | 3): void {
     const fromId = this.sourceId();
     const toId = this.targetId();
-    if (!fromId || !toId) return;
+
+    if (!fromId || !toId) {
+      return;
+    }
 
     this.dismissedCombatId.set(null);
     const res = this.gateway.dispatch({
@@ -453,17 +522,19 @@ export class MapBoardComponent {
 
   closeCombatModal(): void {
     const cmb = this.gameState().lastCombat;
+
     if (cmb) {
       this.dismissedCombatId.set(cmb.id);
     }
   }
 
-  // ================= METODI OCCUPY & FORTIFY =================
+  // ================= OCCUPY AND FORTIFY =================
 
   setOccupyAmount(val: number): void {
     const occ = this.gameState().pendingOccupation;
     const max = occ ? occ.maxArmies : 0;
     const clamped = Math.max(0, Math.min(Math.floor(Number(val) || 0), max));
+
     this.occupyAmount.set(clamped);
   }
 
@@ -480,13 +551,17 @@ export class MapBoardComponent {
   setFortifyAmount(val: number): void {
     const max = this.maxFortifyTransferable();
     const clamped = Math.max(1, Math.min(Math.floor(Number(val) || 1), max));
+
     this.fortifyAmount.set(clamped);
   }
 
   executeFortify(armies: number): void {
     const fromId = this.sourceId();
     const toId = this.targetId();
-    if (!fromId || !toId) return;
+
+    if (!fromId || !toId) {
+      return;
+    }
 
     const res = this.gateway.dispatch({
       type: 'FORTIFY',
@@ -497,10 +572,11 @@ export class MapBoardComponent {
     });
 
     if (res.success) {
-      // Mantiene selezionata l'origine così puoi cliccare subito un altro stato confinante!
+      // Keeps the source selected so the next friendly neighbor is one click away
       this.sourceId.set(fromId);
       this.targetId.set(null);
       const remaining = Math.max(1, res.state.territories[fromId].armies - 1);
+
       this.fortifyAmount.set(Math.min(1, remaining));
     }
   }
@@ -541,22 +617,33 @@ export class MapBoardComponent {
     if (this.gameState().phase === 'FORTIFY' && this.gameState().fortifySourceId) {
       this.sourceId.set(this.gameState().fortifySourceId);
       this.targetId.set(null);
+
       return;
     }
+
     this.sourceId.set(null);
     this.targetId.set(null);
   }
 
   isValidTargetForSource(id: TerritoryId): boolean {
     const src = this.sourceId();
-    if (!src || !areTerritoriesAdjacent(this.graph(), src, id)) return false;
+
+    if (!src || !areTerritoriesAdjacent(this.graph(), src, id)) {
+      return false;
+    }
 
     const phase = this.gameState().phase;
     const owner = this.gameState().territories[id].ownerId;
     const activeId = this.activePlayer().id;
 
-    if (phase === 'ATTACK') return owner !== activeId;
-    if (phase === 'FORTIFY') return owner === activeId;
+    if (phase === 'ATTACK') {
+      return owner !== activeId;
+    }
+
+    if (phase === 'FORTIFY') {
+      return owner === activeId;
+    }
+
     return false;
   }
 
@@ -574,6 +661,7 @@ export class MapBoardComponent {
 
   getOwnerColor(id: TerritoryId): string {
     const ownerId = this.gameState().territories[id]?.ownerId;
+
     return this.getPlayerColorById(ownerId);
   }
 
@@ -596,20 +684,7 @@ export class MapBoardComponent {
       ARTILLERY: '💣',
       WILD: '⭐',
     };
-    return icons[symbol] ?? '🃏';
-  }
 
-  getPhaseLabel(phase: string): string {
-    const labels: Record<string, string> = {
-      SETUP_ALLOCATION: 'PREPARAZIONE: TERRITORI',
-      SETUP_CAPITAL: 'PREPARAZIONE: CAPITALI',
-      SETUP_DEPLOYMENT: 'PREPARAZIONE: SCHIERAMENTO',
-      DEPLOY: '1. RINFORZI',
-      ATTACK: '2. ATTACCO',
-      OCCUPY: 'CONQUISTA',
-      FORTIFY: '3. FORTIFICAZIONE',
-      GAME_OVER: 'PARTITA CONCLUSA',
-    };
-    return labels[phase] ?? phase;
+    return icons[symbol] ?? '🃏';
   }
 }
