@@ -1,0 +1,113 @@
+/*
+ * Top HUD on a leather band: brand, turn pills, player chips and the lobby button.
+ * Element and [data-part] / [data-*] selectors only.
+ */
+
+[data-part='hud-top'] {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 1rem;
+  background: var(--leather);
+  border-bottom: 2px solid var(--gold);
+  color: var(--parchment);
+}
+
+[data-part='brand-group'] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+[data-part='badge-title'] {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  letter-spacing: 2px;
+  color: var(--gold);
+}
+
+[data-part='turn-pill'],
+[data-part='phase-pill'] {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid rgb(241 228 196 / 35%);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+
+[data-part='phase-pill'] {
+  font-family: var(--font-display);
+  background: var(--parchment);
+  color: var(--ink);
+  border-color: var(--gold);
+}
+
+[data-part='players-strip'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-part='player-chip'] {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius);
+  background: rgb(241 228 196 / 10%);
+  border: 1px solid var(--player-color, transparent);
+  font-size: 0.85rem;
+  opacity: 0.65;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+
+  &[data-active] {
+    opacity: 1;
+    background: var(--parchment);
+    color: var(--ink);
+    border-width: 2px;
+  }
+
+  &[data-eliminated] {
+    text-decoration: line-through;
+    opacity: 0.3;
+  }
+}
+
+[data-part='color-dot'] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  background: var(--player-color, var(--sepia));
+}
+
+[data-part='p-count'] {
+  font-style: italic;
+  font-size: 0.78rem;
+}
+
+[data-part='card-badge'] {
+  font-size: 0.75rem;
+}
+
+[data-part='lobby-toggle'] {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  padding: 0.3rem 0.65rem;
+  background: transparent;
+  color: var(--parchment);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover {
+    background: rgb(176 138 50 / 25%);
+  }
+}

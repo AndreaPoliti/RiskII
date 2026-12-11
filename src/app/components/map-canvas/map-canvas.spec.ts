@@ -1,0 +1,101 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MapVariant, TerritoryId } from '@engine/map/map.models';
+import { DEFAULT_GAME_SETTINGS, PlayerViewState } from '@engine/models/game.models';
+import { RiskEngine } from '@engine/risk-engine';
+import { MapCanvasComponent } from './map-canvas';
+
+function viewOf(mapVariant: MapVariant): PlayerViewState {
+  return RiskEngine.createNewGame({
+    mapVariant,
+    players: [
+      { id: 'p1', name: 'Uno', color: '#ef4444', isAi: false },
+      { id: 'p2', name: 'Due', color: '#3b82f6', isAi: true, aiGeneralId: 'NAPOLEON' },
+    ],
+    seed: 5,
+    settings: DEFAULT_GAME_SETTINGS,
+  }).getPlayerView('p1');
+}
+
+describe('MapCanvasComponent', () => {
+  let fixture: ComponentFixture<MapCanvasComponent>;
+  let element: HTMLElement;
+
+  async function render(state: PlayerViewState, inputs: Record<string, unknown> = {}) {
+    fixture = TestBed.createComponent(MapCanvasComponent);
+    fixture.componentRef.setInput('state', state);
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    await fixture.whenStable();
+    element = fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [MapCanvasComponent] }).compileComponents();
+  });
+
+  it('draws one interactive shape per territory of the variant', async () => {
+    await render(viewOf('RISK_II_48'));
+    expect(element.querySelectorAll('[data-part="territory-node"] path').length).toBe(48);
+
+    await render(viewOf('CLASSIC_42'));
+    expect(element.querySelectorAll('[data-part="territory-node"] path').length).toBe(42);
+    expect(element.querySelector('[data-part="inert-land"]')!.getAttribute('d')).toMatch(/^M/);
+  });
+
+  it('keys each shape with its owner and continent, without inline colours', async () => {
+    const state = viewOf('CLASSIC_42');
+    await render(state);
+    const node = element.querySelector('[data-part="territory-node"][data-territory="brazil"]')!;
+    expect(node.getAttribute('data-player')).toBe(state.territories.brazil.ownerId);
+    expect(node.getAttribute('data-continent')).toBe('south_america');
+    expect(element.querySelectorAll('[fill], [style]').length).toBe(0);
+  });
+
+  it('shows the armies on a badge at the anchor', async () => {
+    const state = viewOf('CLASSIC_42');
+    await render(state);
+    const badge = element.querySelector(
+      '[data-part="territory-seal"][data-territory="egypt"] [data-part="army-count"]',
+    )!;
+    expect(badge.textContent!.trim()).toBe(String(state.territories.egypt.armies));
+  });
+
+  it('draws sea routes only between neighbours that share no border', async () => {
+    await render(viewOf('CLASSIC_42'));
+    const routes = [...element.querySelectorAll('[data-part="route-line"]')].map((r) =>
+      r.getAttribute('data-route'),
+    );
+    expect(routes).toContain('brazil--north_africa');
+    expect(routes).not.toContain('eastern_united_states--western_united_states');
+    expect(
+      element.querySelectorAll('[data-route="alaska--kamchatka"][data-wrap-around]').length,
+    ).toBe(2);
+  });
+
+  it('marks selection and valid targets, and emits clicks', async () => {
+    const clicked: TerritoryId[] = [];
+    await render(viewOf('CLASSIC_42'), {
+      sourceId: 'brazil',
+      targetId: 'peru',
+      validTargets: new Set<TerritoryId>(['peru', 'venezuela']),
+    });
+    fixture.componentInstance.territorySelect.subscribe((id) => clicked.push(id));
+    const node = (id: string) =>
+      element.querySelector(`[data-part="territory-node"][data-territory="${id}"]`)!;
+
+    expect(node('brazil').hasAttribute('data-source')).toBe(true);
+    expect(node('peru').hasAttribute('data-target')).toBe(true);
+    expect(node('venezuela').hasAttribute('data-valid-target')).toBe(true);
+    expect(node('argentina').hasAttribute('data-valid-target')).toBe(false);
+
+    node('argentina').dispatchEvent(new MouseEvent('click'));
+    expect(clicked).toEqual(['argentina']);
+  });
+
+  it('rings small islands so they stay visible and clickable', async () => {
+    await render(viewOf('RISK_II_48'));
+    const hawaii = element.querySelector('[data-part="territory-node"][data-territory="hawaii"]')!;
+    expect(hawaii.querySelector('[data-part="island-halo"]')).not.toBeNull();
+    const brazil = element.querySelector('[data-part="territory-node"][data-territory="brazil"]')!;
+    expect(brazil.querySelector('[data-part="island-halo"]')).toBeNull();
+  });
+});

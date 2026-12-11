@@ -1,5 +1,5 @@
 /*
- * Map board combat report: the dice popup shown after each attack.
+ * Map board combat report: the dice popup shown after each attack, on parchment.
  * Split from map-board.scss to keep each stylesheet within the style budget.
  * Element and [data-part] / [data-*] selectors only.
  */
@@ -8,7 +8,7 @@
 [data-part='combat-modal-backdrop'] {
   position: absolute;
   inset: 0;
-  background: rgba(9, 16, 29, 0.72);
+  background: rgb(58 40 22 / 55%);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
@@ -19,10 +19,10 @@
 [data-part='combat-modal'] {
   width: 92%;
   max-width: 560px;
-  background: #111c2d;
-  border: 2px solid #334155;
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+  background: var(--parchment);
+  border: 3px double var(--gold);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgb(58 40 22 / 60%);
   padding: 1.15rem 1.35rem;
   display: flex;
   flex-direction: column;
@@ -45,20 +45,20 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--sepia);
   padding-bottom: 0.6rem;
 }
 
 [data-part='combat-badge'] {
-  font-weight: 900;
-  color: #f8fafc;
-  letter-spacing: 0.5px;
-  font-size: 0.95rem;
+  font-family: var(--font-display);
+  color: var(--ink);
+  letter-spacing: 1px;
+  font-size: 1.15rem;
 }
 
 [data-part='rounds-tag'] {
-  background: #d97706;
-  color: #fff;
+  background: var(--gold);
+  color: var(--ink);
   font-size: 0.75rem;
   font-weight: 800;
   padding: 0.15rem 0.5rem;
@@ -73,39 +73,41 @@
 
 [data-part='combatant-box'] {
   flex: 1;
-  background: #0b1320;
+  background: var(--parchment-deep);
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
-  border-left: 4px solid var(--player-color, #ef4444);
+  border-left: 4px solid var(--player-color, var(--seal-red));
 
   &[data-role='defender'] {
     border-left: none;
-    border-right: 4px solid var(--player-color, #3b82f6);
+    border-right: 4px solid var(--player-color, var(--continent-europe));
     text-align: right;
   }
 
   & h4 {
     margin: 0.2rem 0;
-    font-size: 1.05rem;
-    color: #f8fafc;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.15rem;
+    color: var(--ink);
   }
 }
 
 [data-part='role-label'] {
   font-size: 0.68rem;
-  color: #94a3b8;
+  color: var(--ink-soft);
   font-weight: 800;
   letter-spacing: 0.5px;
 }
 
 [data-part='armies-left'] {
   font-size: 0.85rem;
-  color: #cbd5e1;
+  color: var(--ink);
 }
 
 [data-part='loss-pill'] {
-  background: #7f1d1d;
-  color: #fca5a5;
+  background: var(--danger);
+  color: var(--parchment);
   padding: 0.05rem 0.4rem;
   border-radius: 4px;
   font-weight: 800;
@@ -115,17 +117,18 @@
 
 [data-part='vs-divider'] {
   font-weight: 900;
-  color: #64748b;
+  color: var(--sepia);
+  font-family: var(--font-display);
   font-size: 0.9rem;
 }
 
 [data-part='dice-arena'] {
   display: flex;
   gap: 0.75rem;
-  background: #0b1320;
+  background: var(--parchment-deep);
   padding: 0.85rem;
   border-radius: 8px;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--sepia);
   align-items: flex-start;
 }
 
@@ -144,7 +147,7 @@
 
 [data-part='dice-col-title'] {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: var(--ink-soft);
   font-weight: 700;
   text-transform: uppercase;
   margin-bottom: 0.15rem;
@@ -159,23 +162,23 @@
   justify-content: center;
   font-size: 1.25rem;
   font-weight: 900;
-  color: #fff;
+  color: var(--parchment);
   box-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.25),
-    0 3px 6px rgba(0, 0, 0, 0.5);
+    inset 0 2px 3px rgb(255 255 255 / 25%),
+    0 2px 4px rgb(58 40 22 / 50%);
 
   &[data-side='attacker'] {
-    background: linear-gradient(135deg, #ef4444, #991b1b);
-    border: 2px solid #f87171;
+    background: linear-gradient(135deg, #a8392c, var(--seal-red));
+    border: 2px solid var(--ink);
   }
 
   &[data-side='defender'] {
-    background: linear-gradient(135deg, #3b82f6, #1e40af);
-    border: 2px solid #60a5fa;
+    background: linear-gradient(135deg, #6585a6, var(--continent-europe));
+    border: 2px solid var(--ink);
   }
 
   &[data-win] {
-    outline: 2px solid #facc15;
+    outline: 2px solid var(--gold);
     transform: scale(1.06);
   }
 
@@ -193,23 +196,24 @@
   border-radius: 6px;
   font-size: 0.8rem;
   font-weight: 700;
-  background: rgba(30, 64, 175, 0.3);
-  border: 1px solid #3b82f6;
-  color: #bfdbfe;
+  background: rgb(80 112 143 / 18%);
+  border: 1px solid var(--continent-europe);
+  color: var(--ink);
   width: 100%;
   box-sizing: border-box;
 
   &[data-attacker-won] {
-    background: rgba(153, 27, 27, 0.35);
-    border-color: #ef4444;
-    color: #fecaca;
+    background: rgb(143 43 32 / 15%);
+    border-color: var(--seal-red);
+    color: var(--ink);
   }
 }
 
 [data-part='conquered-banner'] {
-  background: rgba(6, 95, 70, 0.6);
-  border: 1px solid #10b981;
-  color: #6ee7b7;
+  background: rgb(82 112 60 / 20%);
+  border: 1px solid var(--success);
+  color: var(--ink);
+  font-family: var(--font-display);
   text-align: center;
   padding: 0.45rem;
   border-radius: 6px;
@@ -220,7 +224,7 @@
 [data-part='combat-modal-footer'] {
   display: flex;
   justify-content: flex-end;
-  border-top: 1px solid #1e293b;
+  border-top: 1px solid var(--sepia);
   padding-top: 0.75rem;
 }
 
@@ -237,32 +241,4 @@
   gap: 0.5rem;
   width: 100%;
   justify-content: flex-end;
-}
-
-/* ---- Setup and goals: capital marks and the secret mission (SPEC 4.1) ---- */
-[data-part='capital-mark'] {
-  fill: var(--player-color, #facc15);
-  stroke: #000000;
-  stroke-width: 0.6px;
-  font-size: 16px;
-  pointer-events: none;
-}
-
-[data-part='mission'] {
-  position: absolute;
-  top: 12px;
-  right: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-width: 18rem;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid #334155;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
-
-  & p {
-    margin: 0;
-  }
 }

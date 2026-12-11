@@ -1,3 +1,104 @@
+/*
+ * Global theme: antique cartography.
+ * Tokens only, plus fonts and the page reset. Components read these custom properties;
+ * player colours come from --player-color, published per [data-player] by PlayerColorSheetService.
+ */
+
+/* ---- Fonts: self-hosted, SIL Open Font License (public/fonts/OFL-*.txt) ---- */
+@font-face {
+  font-family: 'IM Fell English SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/im-fell-english-sc-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/eb-garamond-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/eb-garamond-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/eb-garamond-latin-700-normal.woff2') format('woff2');
+}
+
+/* ---- Tokens ---- */
+:root {
+  /* Paper and ink */
+  --parchment: #f1e4c4;
+  --parchment-deep: #e4d0a3;
+  --parchment-dark: #c8ab78;
+  --leather: #4a3322;
+  --ink: #3a2816;
+  --ink-soft: #6b5034;
+  --sepia: #8c6b42;
+
+  /* Sea */
+  --sea: #b4c3b4;
+  --sea-line: #82978a;
+
+  /* Accents */
+  --seal-red: #8f2b20;
+  --gold: #b08a32;
+  --danger: #9b2d20;
+  --success: #52703c;
+  --focus: #b08a32;
+
+  /* Continents: faded atlas tints */
+  --continent-north_america: #c9a227;
+  --continent-south_america: #b5543c;
+  --continent-europe: #50708f;
+  --continent-africa: #c47a3a;
+  --continent-asia: #6b8a4a;
+  --continent-oceania: #7d5a8c;
+
+  /* Type */
+  --font-display: 'IM Fell English SC', 'Palatino Linotype', Georgia, serif;
+  --font-body: 'EB Garamond', Georgia, 'Times New Roman', serif;
+
+  /* Panels */
+  --panel-bg: var(--parchment);
+  --panel-border: var(--sepia);
+  --panel-shadow: 0 2px 10px rgb(58 40 22 / 35%);
+  --radius: 4px;
+}
+
+/* Continent tint per [data-continent], read as --continent-color */
+[data-continent='north_america'] {
+  --continent-color: var(--continent-north_america);
+}
+[data-continent='south_america'] {
+  --continent-color: var(--continent-south_america);
+}
+[data-continent='europe'] {
+  --continent-color: var(--continent-europe);
+}
+[data-continent='africa'] {
+  --continent-color: var(--continent-africa);
+}
+[data-continent='asia'] {
+  --continent-color: var(--continent-asia);
+}
+[data-continent='oceania'] {
+  --continent-color: var(--continent-oceania);
+}
+
+/* ---- Page ---- */
 html,
 body {
   margin: 0;
@@ -5,8 +106,23 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #0b1320;
-  touch-action: manipulation; /* Disabilita il double-tap zoom sui tocchi rapidi dei dadi */
+  background: var(--leather);
+  color: var(--ink);
+  font-family: var(--font-body);
+  touch-action: manipulation; /* No double-tap zoom on quick taps */
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Form controls take the page type instead of the platform font */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

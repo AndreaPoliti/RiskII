@@ -166,6 +166,12 @@ export const MESSAGES_IT = {
     FORTIFY: '3. FORTIFICAZIONE',
     GAME_OVER: 'PARTITA CONCLUSA',
   },
+  map: {
+    label: 'Mappa del mondo: seleziona un territorio',
+    cartoucheTitle: 'Orbis Terrarum',
+    cartoucheSubtitle: 'Tabula belli ad usum ducum',
+    north: 'N',
+  },
   board: {
     turn: 'Turno',
     nextTrade: 'Prossimo Tris:',
