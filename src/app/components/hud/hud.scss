@@ -97,6 +97,46 @@
   font-size: 0.75rem;
 }
 
+/* Map view switch: a segmented control of radio labels */
+[data-part='view-switch'] {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  overflow: hidden;
+
+  & legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  & label {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
+  & label:has(:checked) {
+    background: var(--parchment);
+    color: var(--ink);
+  }
+
+  & label:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  & input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 [data-part='lobby-toggle'] {
   font-family: var(--font-body);
   font-size: 0.85rem;

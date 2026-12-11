@@ -31,6 +31,22 @@
     }
   </ul>
 
+  <fieldset data-part="view-switch">
+    <legend>{{ 'mapView.label' | translate }}</legend>
+    @for (v of mapViews; track v) {
+      <label>
+        <input
+          type="radio"
+          name="map-view"
+          [value]="v"
+          [checked]="mapView() === v"
+          (change)="mapView.set(v)"
+        />
+        {{ mapViewLabels[v] | translate }}
+      </label>
+    }
+  </fieldset>
+
   <button type="button" data-part="lobby-toggle" (click)="gateway.openLobby()">
     {{ 'board.lobbyToggle' | translate }}
   </button>

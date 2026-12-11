@@ -1,8 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, model } from '@angular/core';
 import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
-import { PHASE_LABELS, VICTORY_LABELS } from './hud-labels';
+import { MAP_VIEWS, MapView } from '@app/map-art/map-view-paint';
+import { MAP_VIEW_LABELS, PHASE_LABELS, VICTORY_LABELS } from './hud-labels';
 
 @Component({
   imports: [TranslatePipe],
@@ -10,11 +11,16 @@ import { PHASE_LABELS, VICTORY_LABELS } from './hud-labels';
   templateUrl: './hud.html',
   styleUrl: './hud.scss',
 })
-/** Top bar: turn, phase, next trade, victory goal, players and the lobby button. */
+/** Top bar: turn, phase, next trade, victory goal, players, map view switch and the lobby button. */
 export class HudComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly gameState = this.gateway.state;
   readonly phaseLabels = PHASE_LABELS;
+  readonly mapViews = MAP_VIEWS;
+  readonly mapViewLabels = MAP_VIEW_LABELS;
+
+  /** The map view, bound two-way by the board. */
+  readonly mapView = model<MapView>('POLITICAL');
 
   readonly victoryLabel = computed(
     () => VICTORY_LABELS[this.gameState().settings.victoryCondition],

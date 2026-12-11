@@ -1,0 +1,115 @@
+/*
+ * Map views (SPEC section 10): the svg carries [data-view], each territory its [data-level]
+ * (0-5) and [data-highlight] from paintMap. A level sets --paint; the view decides the scale.
+ * Seals keep the owner color in every view.
+ */
+
+:host {
+  /* Border threat: muted green (safe) to seal red (in danger) */
+  --heat-0: #6f8f4e;
+  --heat-1: #94a352;
+  --heat-2: #c2b152;
+  --heat-3: #cf9446;
+  --heat-4: #bd6838;
+  --heat-5: #9b2d20;
+
+  /* Troop strength: pale paper to dark umber */
+  --mass-0: #efe0bb;
+  --mass-1: #dcc392;
+  --mass-2: #c4a06a;
+  --mass-3: #a77c49;
+  --mass-4: #835a31;
+  --mass-5: #5a3a1d;
+}
+
+/* ---- Continents ---- */
+[data-view='CONTINENTS'] [data-part='territory-shape'] {
+  fill: color-mix(in oklab, var(--continent-color) 58%, var(--parchment));
+}
+
+[data-part='legend'] [data-continent] [data-part='legend-swatch'] {
+  fill: var(--continent-color);
+}
+
+/* ---- Level scales ---- */
+[data-view='BORDER_THREAT'] [data-level='0'] {
+  --paint: var(--heat-0);
+}
+[data-view='BORDER_THREAT'] [data-level='1'] {
+  --paint: var(--heat-1);
+}
+[data-view='BORDER_THREAT'] [data-level='2'] {
+  --paint: var(--heat-2);
+}
+[data-view='BORDER_THREAT'] [data-level='3'] {
+  --paint: var(--heat-3);
+}
+[data-view='BORDER_THREAT'] [data-level='4'] {
+  --paint: var(--heat-4);
+}
+[data-view='BORDER_THREAT'] [data-level='5'] {
+  --paint: var(--heat-5);
+}
+
+[data-view='TROOP_STRENGTH'] [data-level='0'] {
+  --paint: var(--mass-0);
+}
+[data-view='TROOP_STRENGTH'] [data-level='1'] {
+  --paint: var(--mass-1);
+}
+[data-view='TROOP_STRENGTH'] [data-level='2'] {
+  --paint: var(--mass-2);
+}
+[data-view='TROOP_STRENGTH'] [data-level='3'] {
+  --paint: var(--mass-3);
+}
+[data-view='TROOP_STRENGTH'] [data-level='4'] {
+  --paint: var(--mass-4);
+}
+[data-view='TROOP_STRENGTH'] [data-level='5'] {
+  --paint: var(--mass-5);
+}
+
+[data-view='CARDS_HELD'] [data-level='0'] {
+  --paint: color-mix(in oklab, var(--gold) 40%, var(--parchment));
+}
+[data-view='CARDS_HELD'] [data-level='1'] {
+  --paint: var(--gold);
+}
+
+/* Unrated territories fade back into the paper */
+[data-view='BORDER_THREAT'] [data-part='territory-shape'],
+[data-view='TROOP_STRENGTH'] [data-part='territory-shape'],
+[data-view='CARDS_HELD'] [data-part='territory-shape'] {
+  fill: var(--parchment-deep);
+  opacity: 0.75;
+}
+
+[data-view] [data-level] [data-part='territory-shape'],
+[data-part='legend-swatch'][data-level],
+[data-level] > [data-part='legend-swatch'] {
+  fill: var(--paint);
+  opacity: 1;
+}
+
+/* ---- Legend ---- */
+[data-part='legend'] {
+  pointer-events: none;
+}
+
+[data-part='legend-frame'] {
+  fill: var(--parchment);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+[data-part='legend-swatch'] {
+  stroke: var(--ink-soft);
+  stroke-width: 0.5;
+}
+
+[data-part='legend-text'] {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-size: 10px;
+}

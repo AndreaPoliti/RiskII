@@ -1,8 +1,10 @@
 import { Component, computed, input, output } from '@angular/core';
+import { MessageKey } from '@app/i18n/translate';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
 import { buildMapGraph } from '@engine/map/map-graph.helper';
 import { TerritoryId } from '@engine/map/map.models';
 import { PlayerViewState } from '@engine/models/game.models';
+import { MapView, paintMap } from '@app/map-art/map-view-paint';
 import { buildSeaRoutes } from '@app/map-art/sea-routes';
 import {
   GRATICULE_D,
@@ -29,7 +31,7 @@ const LABEL_OFFSET = 19;
   imports: [TranslatePipe],
   selector: 'app-map-canvas',
   templateUrl: './map-canvas.html',
-  styleUrls: ['./map-canvas.scss', './map-canvas-art.scss'],
+  styleUrls: ['./map-canvas.scss', './map-canvas-art.scss', './map-canvas-views.scss'],
 })
 /** The antique world map: territory shapes, army seals, sea routes and selection. */
 export class MapCanvasComponent {
@@ -38,6 +40,9 @@ export class MapCanvasComponent {
   readonly targetId = input<TerritoryId | null>(null);
   readonly validTargets = input<ReadonlySet<TerritoryId>>(new Set());
   readonly quotas = input<ReadonlyMap<TerritoryId, DeployQuotaBadge>>(new Map());
+  readonly view = input<MapView>('POLITICAL');
+  /** Whose side BORDER_THREAT and CARDS_HELD take: the local viewer. */
+  readonly viewerId = input<string | null>(null);
 
   readonly territorySelect = output<TerritoryId>();
 
@@ -78,6 +83,30 @@ export class MapCanvasComponent {
   });
 
   readonly seaRoutes = computed(() => buildSeaRoutes(this.graph()));
+
+  readonly paint = computed(() =>
+    paintMap(this.view(), this.state(), this.graph(), this.viewerId()),
+  );
+
+  /** Continents with their bonus, for the CONTINENTS legend. */
+  readonly continents = computed(() => Object.values(this.graph().continents));
+
+  /** Bottom-left corner of the legend, outside the oval of the globe. */
+  readonly legendY = MAP_VIEWBOX.height - 128;
+
+  readonly levels = [0, 1, 2, 3, 4, 5];
+
+  /** End labels of the 0-5 color scale, for the views that paint levels. */
+  readonly scaleLegend = computed<{ low: MessageKey; high: MessageKey } | null>(() => {
+    switch (this.view()) {
+      case 'BORDER_THREAT':
+        return { low: 'mapView.threatLow', high: 'mapView.threatHigh' };
+      case 'TROOP_STRENGTH':
+        return { low: 'mapView.troopsLow', high: 'mapView.troopsHigh' };
+      default:
+        return null;
+    }
+  });
 
   /** Straight attack line between the selected source and target, when both are set. */
   readonly attackLine = computed(() => {

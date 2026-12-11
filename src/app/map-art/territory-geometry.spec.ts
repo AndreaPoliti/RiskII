@@ -40,7 +40,7 @@ describe('generated territory geometry', () => {
     expect(TERRITORY_GEOMETRY.kamchatka.anchor.x).toBeGreaterThan((MAP_VIEWBOX.width * 3) / 4);
   });
 
-  it('records land borders between neighbouring territories', () => {
+  it('records land borders between neighboring territories', () => {
     const has = (a: TerritoryId, b: TerritoryId) =>
       TERRITORY_CONTACTS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
     expect(has('western_united_states', 'eastern_united_states')).toBe(true);

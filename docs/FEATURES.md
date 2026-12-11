@@ -213,15 +213,19 @@ Guests cannot save or load. Their screen shows the host's state.
 | Aspect | Detail |
 | --- | --- |
 | In scope | Antique world map with real territory shapes, wax-seal army badges, sea routes, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card tray, mission panel, error banner. |
-| Out of scope | The five map views of SPEC section 10, animated attack arrows. |
+| Out of scope | Animated attack arrows. |
 | Files | `components/map-board/`, `components/map-canvas/`, `components/hud/`, `map-art/`, `components/election-auction/`, `services/ui/player-color-sheet.service.ts`, `scripts/map/`. |
 
 - Territory shapes come from Natural Earth 50m, projected with Natural Earth 1 into a 1200 wide oval world map.
   `pnpm map:build` writes `map-art/territory-geometry.generated.ts`; edit `scripts/map/territory-regions.mjs`, never the output.
 - Countries map to territories. A country shared by several territories is cut by the Voronoi cells of their seeds.
-- Neighbours whose shapes share no border are joined by a dashed sea route; land neighbours touch on the map.
+- Neighbors whose shapes share no border are joined by a dashed sea route; land neighbors touch on the map.
 - On CLASSIC_42 the 6 Risk II islands are drawn as plain land that cannot be selected.
 - Small islands get a dashed ring so they stay visible and clickable.
+- A switch in the HUD picks one of the five map views of SPEC section 10; the choice is local to the screen.
+  Political tints by owner, Continents by continent with a bonus legend, Border Threat rates the viewer's border
+  territories by own over adjacent enemy armies, Troop Strength scales armies against the largest stack, and Cards
+  Held highlights the viewer's hand, in gold where the viewer owns the territory (+2 on a trade).
 
 - A route whose endpoints are more than half the map apart is drawn as two short stubs towards the map edges.
 - Valid targets for the selected source get a marching dashed red border.
