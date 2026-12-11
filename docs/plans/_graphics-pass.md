@@ -1,6 +1,6 @@
 # Graphics pass: antique-cartography map, map views, cards, battle
 
-Status: `in-progress`
+Status: `done`
 
 Source: [SPEC 10 and 2.1](../SPEC.md). Each change starts with a failing Vitest test.
 The engine is untouched: geometry and paint logic are presentation and live in `src/app/map-art/`.
@@ -37,8 +37,8 @@ territory names in the i18n catalog.
 
 ## WS4 Battle and arrows
 
-- [ ] WS4-T1 `battle-modal` and `die-face` with a roll animation and reduced-motion fallback.
-- [ ] WS4-T2 `arrowPath` and the animated attack arrow overlay, wrap-around included.
+- [x] WS4-T1 `battle-modal` and `die-face` with a roll animation and reduced-motion fallback.
+- [x] WS4-T2 `arrowPath` and the animated attack arrow overlay, wrap-around included.
 
 ## Dependency graph
 

@@ -68,7 +68,8 @@ All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a pl
 | --- | --- |
 | `app.ts`, `app.html` | Root component. Always shows the map and the HotSeat dialog, shows the lobby as an overlay when open. Creates `PlayerColorSheetService`. |
 | `app.config.ts` | Providers: global error listeners, empty router, service worker in production. |
-| `components/map-board/` | Board container: map canvas, bottom phase panel with the setup steps, combat modal, card hand, mission panel. |
+| `components/map-board/` | Board container: map canvas, bottom phase panel with the setup steps, battle modal, card hand, mission panel. |
+| `components/battle-modal/`, `components/die-face/` | Battle report: generals, SVG d6 dice duel by duel, occupy and attack actions. |
 | `components/card-hand/`, `components/territory-card/` | The viewer's hand: pick three cards, see the set value, trade; each card on paper with silhouette, symbol and +2 badge. |
 | `components/map-canvas/` | Antique SVG world map: territory shapes, wax seals, labels, sea routes, selection; emits the clicked territory. |
 | `components/hud/` | Top bar: turn, phase, next trade value, victory goal, player chips, map view switch, lobby button. |

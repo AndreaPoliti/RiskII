@@ -12,6 +12,7 @@ import {
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { formatList, MessageKey, translate } from '@app/i18n/translate';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
+import { BattleModalComponent } from '../battle-modal/battle-modal';
 import { CardHandComponent } from '../card-hand/card-hand';
 import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
 import { HudComponent } from '../hud/hud';
@@ -24,6 +25,7 @@ const ROUND_ROBIN_STEP = 3;
 
 @Component({
   imports: [
+    BattleModalComponent,
     CardHandComponent,
     CommonModule,
     FormsModule,
@@ -33,7 +35,7 @@ const ROUND_ROBIN_STEP = 3;
     TranslatePipe,
   ],
   selector: 'app-map-board',
-  styleUrls: ['./map-board.scss', './map-board-combat.scss'],
+  styleUrl: './map-board.scss',
   templateUrl: './map-board.html',
 })
 /** Game board: HUD, map canvas, combat report and the panel of the current phase. */

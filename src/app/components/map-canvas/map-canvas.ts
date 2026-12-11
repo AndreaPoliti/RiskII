@@ -4,6 +4,7 @@ import { TranslatePipe } from '@app/i18n/translate.pipe';
 import { buildMapGraph } from '@engine/map/map-graph.helper';
 import { TerritoryId } from '@engine/map/map.models';
 import { PlayerViewState } from '@engine/models/game.models';
+import { arrowPath } from '@app/map-art/arrow-path';
 import { MapView, paintMap } from '@app/map-art/map-view-paint';
 import { buildSeaRoutes } from '@app/map-art/sea-routes';
 import {
@@ -108,21 +109,20 @@ export class MapCanvasComponent {
     }
   });
 
-  /** Straight attack line between the selected source and target, when both are set. */
-  readonly attackLine = computed(() => {
+  /** Curved arrow from the selected source to the target; two halves across the Pacific. */
+  readonly arrow = computed(() => {
     const from = this.sourceId();
     const to = this.targetId();
 
     if (!from || !to) {
-      return null;
+      return [];
     }
 
-    const a = TERRITORY_GEOMETRY[from].anchor;
-    const b = TERRITORY_GEOMETRY[to].anchor;
-
-    return Math.abs(a.x - b.x) > MAP_VIEWBOX.width / 2
-      ? null
-      : { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    return arrowPath(
+      TERRITORY_GEOMETRY[from].anchor,
+      TERRITORY_GEOMETRY[to].anchor,
+      MAP_VIEWBOX.width,
+    );
   });
 
   /** Owner of the capital on this territory: revealed capitals, or the viewer's pending one. */
