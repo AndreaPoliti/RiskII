@@ -1,158 +1,18 @@
 <div data-part="risk-board-container">
-  <!-- Top HUD -->
-  <header data-part="hud-top">
-    <div data-part="brand-group">
-      <span data-part="badge-title">RISIK II</span>
-      <div data-part="turn-pill">
-        {{ 'board.turn' | translate }} <strong>#{{ gameState().turnNumber }}</strong>
-      </div>
-      <div data-part="phase-pill">
-        {{ phaseLabels[gameState().phase] | translate }}
-      </div>
-      <div data-part="turn-pill">
-        {{ 'board.nextTrade' | translate }} <strong>+{{ nextTradeBonus() }}</strong>
-      </div>
-      <div data-part="turn-pill">
-        {{ 'board.victory' | translate }} <strong>{{ victoryLabel() | translate }}</strong>
-      </div>
-    </div>
+  <app-hud [(mapView)]="mapView" />
 
-    <!-- Player strip -->
-    <div data-part="players-strip">
-      @for (p of gameState().players; track p.id; let idx = $index) {
-        <div
-          data-part="player-chip"
-          [attr.data-active]="idx === gameState().activePlayerIndex ? '' : null"
-          [attr.data-eliminated]="p.isEliminated ? '' : null"
-          [attr.data-player]="p.id"
-        >
-          <span data-part="color-dot"></span>
-          <span data-part="p-name">{{ p.isAi ? '🤖 ' : '' }}{{ p.name }}</span>
-          <span data-part="p-count">{{
-            'board.territoryCount' | translate: { count: getOwnedCount(p.id) }
-          }}</span>
-          <span data-part="card-badge">🃏 {{ p.cards.length }}</span>
-        </div>
-      }
-    </div>
-
-    <div data-part="controls">
-      <button type="button" data-part="lobby-toggle" (click)="gateway.openLobby()">
-        {{ 'board.lobbyToggle' | translate }}
-      </button>
-    </div>
-  </header>
-
-  <!-- SVG map -->
+  <!-- Map -->
   <div data-part="map-viewport">
-    <svg viewBox="0 0 1200 650" data-part="tactical-svg">
-      <defs>
-        <filter id="glow-target" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      <g data-part="connections-layer">
-        @for (edge of edges(); track edge.key) {
-          <line
-            [attr.x1]="edge.x1"
-            [attr.y1]="edge.y1"
-            [attr.x2]="edge.x2"
-            [attr.y2]="edge.y2"
-            [attr.data-highlighted]="edge.isHighlighted ? '' : null"
-            [attr.data-wrap-around]="edge.isWrapAround ? '' : null"
-            data-part="route-line"
-          />
-        }
-      </g>
-
-      @if (sourceNode() && targetNode() && !isWrapAroundPair(sourceNode()!, targetNode()!)) {
-        <line
-          [attr.x1]="sourceNode()!.centroid.x"
-          [attr.y1]="sourceNode()!.centroid.y"
-          [attr.x2]="targetNode()!.centroid.x"
-          [attr.y2]="targetNode()!.centroid.y"
-          data-part="attack-vector-line"
-        />
-      }
-
-      <g data-part="territories-layer">
-        @for (t of graph().territoryList; track t.id) {
-          <g
-            data-part="territory-node"
-            [attr.data-territory]="t.id"
-            [attr.data-source]="sourceId() === t.id ? '' : null"
-            [attr.data-target]="targetId() === t.id ? '' : null"
-            [attr.data-valid-target]="isValidTargetForSource(t.id) ? '' : null"
-            [attr.transform]="'translate(' + t.centroid.x + ',' + t.centroid.y + ')'"
-            (click)="onTerritoryClick(t.id)"
-          >
-            <circle
-              r="25"
-              fill="none"
-              [attr.stroke]="graph().continents[t.continentId].color"
-              stroke-width="2.5"
-              stroke-opacity="0.65"
-            />
-
-            <circle
-              r="20"
-              data-part="node-circle"
-              [attr.fill]="getOwnerColor(t.id)"
-              [attr.filter]="isValidTargetForSource(t.id) ? 'url(#glow-target)' : null"
-            />
-
-            <text y="5" text-anchor="middle" data-part="army-count">
-              {{ getArmies(t.id) }}
-            </text>
-
-            <!-- DEPLOY quota badge: armies placed this turn over the cap -->
-            @if (
-              isDeployCapped() &&
-              gameState().phase === 'DEPLOY' &&
-              getTerritoryOwnerId(t.id) === activePlayer().id
-            ) {
-              @let q = getQuotaForTerritory(t.id);
-              <g transform="translate(18, -18)">
-                <rect
-                  x="-18"
-                  y="-9"
-                  width="36"
-                  height="15"
-                  rx="4"
-                  [attr.fill]="q.remainingAllowed === 0 ? '#7f1d1d' : '#0f172a'"
-                  stroke="#475569"
-                  stroke-width="1"
-                />
-                <text y="2" text-anchor="middle" data-part="quota-pill-text">
-                  {{ q.alreadyDeployed }}/{{ q.maxPerTurn }}
-                </text>
-              </g>
-            }
-
-            @if (capitalOwner(t.id); as capitalPlayerId) {
-              <text
-                x="-20"
-                y="-14"
-                text-anchor="middle"
-                data-part="capital-mark"
-                [attr.data-player]="capitalPlayerId"
-              >
-                ★
-              </text>
-            }
-
-            <text y="37" text-anchor="middle" data-part="territory-label">
-              {{ t.name }}
-            </text>
-          </g>
-        }
-      </g>
-    </svg>
+    <app-map-canvas
+      [state]="gameState()"
+      [sourceId]="sourceId()"
+      [targetId]="targetId()"
+      [validTargets]="validTargets()"
+      [quotas]="deployQuotas()"
+      [view]="mapView()"
+      [viewerId]="gateway.myViewerPlayer().id"
+      (territorySelect)="onTerritoryClick($event)"
+    />
 
     <!-- Secret mission of the local player -->
     @if (myMission(); as mission) {
@@ -162,228 +22,26 @@
       </aside>
     }
 
-    <!-- Card tray of the local player -->
+    <!-- Hand of the local player: pick three cards and trade them -->
     @if (!gateway.myViewerPlayer().isAi && gateway.myViewerPlayer().cards.length > 0) {
-      <div data-part="cards-tray">
-        <span data-part="tray-title">
-          {{
-            'cards.trayTitle'
-              | translate
-                : {
-                    name: gateway.myViewerPlayer().name,
-                    count: gateway.myViewerPlayer().cards.length,
-                  }
-          }}
-        </span>
-        @for (c of gateway.myViewerPlayer().cards; track c.id) {
-          <div data-part="card-mini">
-            <span data-part="card-symbol">{{ getSymbolIcon(c.symbol) }}</span>
-            <span data-part="card-name">
-              {{
-                c.territoryId ? graph().territories[c.territoryId]?.name : ('cards.wild' | translate)
-              }}
-            </span>
-          </div>
-        }
-      </div>
+      <app-card-hand
+        [state]="gameState()"
+        [viewerId]="gateway.myViewerPlayer().id"
+        [canTrade]="canTradeCards()"
+        (trade)="tradeCards($event)"
+      />
     }
 
-    <!-- Central combat report: dice and outcome -->
+    <!-- Battle report: dice and outcome -->
     @if (isCombatModalVisible() && gameState().lastCombat; as cmb) {
-      <div data-part="combat-modal-backdrop" (click)="closeCombatModal()">
-        <div data-part="combat-modal" (click)="$event.stopPropagation()">
-          <header data-part="combat-modal-header">
-            <span data-part="combat-badge">{{ 'combat.badge' | translate }}</span>
-            @if (cmb.roundsFought > 1) {
-              <span data-part="rounds-tag">{{
-                'combat.blitzRounds' | translate: { count: cmb.roundsFought }
-              }}</span>
-            }
-            <button
-              type="button"
-              data-variant="close-modal"
-              aria-label="{{ 'combat.close' | translate }}"
-              (click)="closeCombatModal()"
-            >
-              &times;
-            </button>
-          </header>
-
-          <!-- Attacker and defender side by side -->
-          <div data-part="combatants-row">
-            <div
-              data-part="combatant-box"
-              data-role="attacker"
-              [attr.data-player]="cmb.attackerPlayerId"
-            >
-              <span data-part="role-label">{{ 'combat.attacker' | translate }}</span>
-              <h4>{{ graph().territories[cmb.fromId].name }}</h4>
-              <div data-part="armies-left">
-                {{ 'combat.armies' | translate }} <strong>{{ cmb.attackerRemainingArmies }}</strong>
-                @if (cmb.attackerLosses > 0) {
-                  <span data-part="loss-pill">-{{ cmb.attackerLosses }}</span>
-                }
-              </div>
-            </div>
-
-            <div data-part="vs-divider">{{ 'combat.versus' | translate }}</div>
-
-            <div
-              data-part="combatant-box"
-              data-role="defender"
-              [attr.data-player]="cmb.defenderPlayerId"
-            >
-              <span data-part="role-label">{{ 'combat.defender' | translate }}</span>
-              <h4>{{ graph().territories[cmb.toId].name }}</h4>
-              <div data-part="armies-left">
-                {{ 'combat.armies' | translate }} <strong>{{ cmb.defenderRemainingArmies }}</strong>
-                @if (cmb.defenderLosses > 0) {
-                  <span data-part="loss-pill">-{{ cmb.defenderLosses }}</span>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- One-on-one dice duels -->
-          <div data-part="dice-arena">
-            <div data-part="dice-column">
-              <span data-part="dice-col-title">{{ 'combat.attackDice' | translate }}</span>
-              @for (roll of cmb.attackerRolls; track $index; let i = $index) {
-                <div
-                  data-part="dice-face"
-                  data-side="attacker"
-                  [attr.data-win]="
-                    i < cmb.diceDuels.length && cmb.diceDuels[i].attackerWon ? '' : null
-                  "
-                  [attr.data-unused]="i >= cmb.diceDuels.length ? '' : null"
-                >
-                  {{ roll }}
-                </div>
-              }
-            </div>
-
-            <div data-part="duel-outcomes-column">
-              <span data-part="dice-col-title">{{ 'combat.duels' | translate }}</span>
-              @for (duel of cmb.diceDuels; track $index) {
-                <div
-                  data-part="duel-outcome-pill"
-                  [attr.data-attacker-won]="duel.attackerWon ? '' : null"
-                >
-                  @if (duel.attackerWon) {
-                    <span>{{
-                      'combat.attackerWins'
-                        | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
-                    }}</span>
-                  } @else {
-                    <span>{{
-                      'combat.defenderWins'
-                        | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
-                    }}</span>
-                  }
-                </div>
-              }
-            </div>
-
-            <div data-part="dice-column">
-              <span data-part="dice-col-title">{{ 'combat.defenseDice' | translate }}</span>
-              @for (roll of cmb.defenderRolls; track $index; let i = $index) {
-                <div
-                  data-part="dice-face"
-                  data-side="defender"
-                  [attr.data-win]="
-                    i < cmb.diceDuels.length && !cmb.diceDuels[i].attackerWon ? '' : null
-                  "
-                  [attr.data-unused]="i >= cmb.diceDuels.length ? '' : null"
-                >
-                  {{ roll }}
-                </div>
-              }
-            </div>
-          </div>
-
-          @if (cmb.conquered) {
-            <div data-part="conquered-banner">{{ 'combat.conquered' | translate }}</div>
-          }
-
-          <!-- Quick actions inside the report, on the player's own turn -->
-          @if (gateway.canActNow()) {
-            <footer data-part="combat-modal-footer">
-              <!-- OCCUPY: choose how many extra armies follow the conquest -->
-              @if (gameState().phase === 'OCCUPY' && gameState().pendingOccupation; as occ) {
-                <div data-part="modal-occupy-controls">
-                  <label>
-                    {{
-                      'occupy.extraLabel'
-                        | translate
-                          : { territory: graph().territories[occ.toId].name, max: occ.maxArmies }
-                    }}
-                  </label>
-                  <div data-part="slider-group">
-                    <input
-                      type="range"
-                      aria-label="{{ 'occupy.amountLabel' | translate }}"
-                      [min]="0"
-                      [max]="occ.maxArmies"
-                      [ngModel]="occupyAmount()"
-                      (ngModelChange)="setOccupyAmount($event)"
-                    />
-                    <input
-                      type="number"
-                      data-part="num-input"
-                      aria-label="{{ 'occupy.amountLabel' | translate }}"
-                      [min]="0"
-                      [max]="occ.maxArmies"
-                      [ngModel]="occupyAmount()"
-                      (ngModelChange)="setOccupyAmount($event)"
-                    />
-                    <button
-                      type="button"
-                      data-variant="blitz"
-                      (click)="confirmOccupation(occupyAmount())"
-                    >
-                      {{ 'occupy.confirm' | translate: { count: occupyAmount() } }}
-                    </button>
-                    <button
-                      type="button"
-                      data-variant="action"
-                      (click)="confirmOccupation(occ.maxArmies)"
-                    >
-                      {{ 'board.allTroops' | translate: { count: occ.maxArmies } }}
-                    </button>
-                  </div>
-                </div>
-              } @else if (
-                gameState().phase === 'ATTACK' && !cmb.conquered && getArmies(cmb.fromId) >= 2
-              ) {
-                <!-- While the fight is open, keep rolling from the report -->
-                <div data-part="modal-attack-actions">
-                  <button
-                    type="button"
-                    data-variant="combat"
-                    (click)="continueAttackFromModal(cmb.fromId, cmb.toId, 'SINGLE')"
-                  >
-                    {{ 'combat.rollAgain' | translate }}
-                  </button>
-                  <button
-                    type="button"
-                    data-variant="blitz"
-                    (click)="continueAttackFromModal(cmb.fromId, cmb.toId, 'BLITZ')"
-                  >
-                    {{ 'combat.blitzToEnd' | translate }}
-                  </button>
-                  <button type="button" data-variant="secondary" (click)="closeCombatModal()">
-                    {{ 'combat.retreat' | translate }}
-                  </button>
-                </div>
-              } @else {
-                <button type="button" data-variant="action" (click)="closeCombatModal()">
-                  {{ 'combat.continue' | translate }} &rarr;
-                </button>
-              }
-            </footer>
-          }
-        </div>
-      </div>
+      <app-battle-modal
+        [report]="cmb"
+        [state]="gameState()"
+        [canAct]="gateway.canActNow()"
+        (continueAttack)="continueAttackFromModal(cmb.fromId, cmb.toId, $event)"
+        (occupy)="confirmOccupation($event)"
+        (dismiss)="closeCombatModal()"
+      />
     }
 
     @if (gateway.lastError(); as err) {
@@ -484,7 +142,8 @@
                   />
                   <button type="button" data-variant="combat" (click)="confirmSetupDeploy()">
                     {{
-                      'setup.place' | translate: { count: setupDeployAmount(), territory: node.name }
+                      'setup.place'
+                        | translate: { count: setupDeployAmount(), territory: node.name }
                     }}
                   </button>
                 </div>
@@ -507,7 +166,8 @@
               <p data-part="formula-hint">{{ 'deploy.noCapHint' | translate }}</p>
             } @else if (selectedDeployQuota(); as q) {
               <p data-part="formula-hint">
-                📍 <strong>{{ sourceNode()!.name }}</strong>:
+                📍 <strong>{{ sourceNode()!.name }}</strong
+                >:
                 {{
                   'deploy.quotaLimit'
                     | translate: { max: q.maxPerTurn, neighbors: q.friendlyNeighborsCount }
@@ -523,18 +183,6 @@
           </div>
 
           <div data-part="action-buttons">
-            @if (availableCardSet(); as cardSet) {
-              <button
-                type="button"
-                data-part="trade-set"
-                data-variant="blitz"
-                [disabled]="gameState().setTradedThisTurn"
-                (click)="tradeCards(cardSet)"
-              >
-                {{ 'deploy.trade' | translate: { count: nextTradeBonus() } }}
-              </button>
-            }
-
             @if (sourceNode() && selectedDeployQuota(); as q) {
               @if (q.remainingAllowed > 0) {
                 <div data-part="slider-group">
@@ -717,7 +365,10 @@
             </h3>
             @if (gameState().fortifySourceId; as lockedId) {
               <p data-part="formula-hint">
-                {{ 'fortify.lockedHint' | translate: { territory: graph().territories[lockedId].name } }}
+                {{
+                  'fortify.lockedHint'
+                    | translate: { territory: graph().territories[lockedId].name }
+                }}
               </p>
             }
           </div>
@@ -778,7 +429,8 @@
             @if (gameState().winnerId; as winnerId) {
               {{
                 'gameOver.winner'
-                  | translate: { name: getPlayerName(winnerId), victory: victoryLabel() | translate }
+                  | translate
+                    : { name: getPlayerName(winnerId), victory: victoryLabel() | translate }
               }}
             }
           </h3>

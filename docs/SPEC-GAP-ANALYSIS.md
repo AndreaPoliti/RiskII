@@ -1,6 +1,6 @@
 # SPEC gap analysis
 
-This page compares version 0.3.0 with [SPEC.md](SPEC.md) and lists known issues.
+This page compares version 0.4.0 with [SPEC.md](SPEC.md) and lists known issues.
 The fix plan is in [plans/_fix-known-issues.md](plans/_fix-known-issues.md).
 The comparison with the original Risiko! board game rules is in [RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md).
 
@@ -11,7 +11,7 @@ The comparison with the original Risiko! board game rules is in [RISIKO-ALIGNMEN
 | 1 | Engine, PRNG, 48 territory graph | Done | Graph, Mulberry32, models, and the DoD tests for graph symmetry on both maps and PRNG reproducibility. |
 | 2 | Classic state machine and d6 combat | Done | RANDOM, GRAB and ELECTION setup, manual and 3-at-a-time deployment, reinforce, trade, attack, occupy, move, elimination and all SPEC 4.1 goals work, with immediate victory. The DoD test plays a scripted game to `GAME_OVER` through `dispatch` only. |
 | 3 | Same-Time mode and d12 dice | Not started | No I-COM, no simultaneous phases, no colored dice. |
-| 4 | PWA and SVG map | Partial | PWA, HotSeat and the SVG board work. The five map views are missing. |
+| 4 | PWA and SVG map | Partial | PWA, HotSeat, the SVG map with real territory shapes and the five map views work. |
 | 5 | 16 AI generals in a Web Worker, tournament | Partial | 4 generals run on the main thread with timers. No tournament. |
 | 6 | WebRTC multiplayer and Tauri | Partial | P2P host and guest work. No `WebRtcSessionGateway`, no Tauri. |
 

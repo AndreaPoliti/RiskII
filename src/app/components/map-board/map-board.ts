@@ -3,9 +3,8 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.helper';
-import { MapVariant, TerritoryId, TerritoryNode } from '@engine/map/map.models';
-import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
-import { MissionCard, TurnPhase, VictoryCondition } from '@engine/models/game.models';
+import { MapVariant, TerritoryId } from '@engine/map/map.models';
+import { MissionCard } from '@engine/models/game.models';
 import {
   getTerritoryDeployQuota,
   TerritoryDeployQuotaInfo,
@@ -13,49 +12,33 @@ import {
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { formatList, MessageKey, translate } from '@app/i18n/translate';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
+import { BattleModalComponent } from '../battle-modal/battle-modal';
+import { CardHandComponent } from '../card-hand/card-hand';
 import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
-
-/** Catalog key of each victory goal, shared with the lobby options. */
-const VICTORY_LABELS: Record<VictoryCondition, MessageKey> = {
-  DOMINATION_100: 'settings.victoryCondition.DOMINATION_100',
-  DOMINATION_80: 'settings.victoryCondition.DOMINATION_80',
-  DOMINATION_60: 'settings.victoryCondition.DOMINATION_60',
-  MISSION: 'settings.victoryCondition.MISSION',
-  CAPITAL: 'settings.victoryCondition.CAPITAL',
-};
-
-/** Catalog key of each phase label in the HUD. */
-const PHASE_LABELS: Record<TurnPhase, MessageKey> = {
-  SETUP_ALLOCATION: 'phases.SETUP_ALLOCATION',
-  SETUP_CAPITAL: 'phases.SETUP_CAPITAL',
-  SETUP_DEPLOYMENT: 'phases.SETUP_DEPLOYMENT',
-  DEPLOY: 'phases.DEPLOY',
-  ATTACK: 'phases.ATTACK',
-  OCCUPY: 'phases.OCCUPY',
-  FORTIFY: 'phases.FORTIFY',
-  GAME_OVER: 'phases.GAME_OVER',
-};
-
-interface EdgeLine {
-  key: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  isWrapAround: boolean;
-  isHighlighted: boolean;
-}
+import { HudComponent } from '../hud/hud';
+import { PHASE_LABELS, VICTORY_LABELS } from '../hud/hud-labels';
+import { DeployQuotaBadge, MapCanvasComponent } from '../map-canvas/map-canvas';
+import { MapView } from '@app/map-art/map-view-paint';
 
 /** Armies per step under ROUND_ROBIN_3 (D4). */
 const ROUND_ROBIN_STEP = 3;
 
 @Component({
-  imports: [CommonModule, FormsModule, ElectionAuctionComponent, TranslatePipe],
+  imports: [
+    BattleModalComponent,
+    CardHandComponent,
+    CommonModule,
+    FormsModule,
+    ElectionAuctionComponent,
+    HudComponent,
+    MapCanvasComponent,
+    TranslatePipe,
+  ],
   selector: 'app-map-board',
-  styleUrls: ['./map-board.scss', './map-board-combat.scss'],
+  styleUrl: './map-board.scss',
   templateUrl: './map-board.html',
 })
-/** Game board: HUD, SVG map, combat report and the panel of the current phase. */
+/** Game board: HUD, map canvas, combat report and the panel of the current phase. */
 export class MapBoardComponent {
   readonly gateway = inject(GAME_SESSION_GATEWAY);
   readonly Math = Math;
@@ -64,6 +47,9 @@ export class MapBoardComponent {
 
   readonly gameState = this.gateway.state;
   readonly activePlayer = this.gateway.activePlayer;
+
+  /** Map view chosen in the HUD; local to this screen, not game state. */
+  readonly mapView = signal<MapView>('POLITICAL');
 
   readonly sourceId = signal<TerritoryId | null>(null);
   readonly targetId = signal<TerritoryId | null>(null);
@@ -101,24 +87,13 @@ export class MapBoardComponent {
     return this.dismissedCombatId() !== cmb.id;
   });
 
-  /** Armies of the next trade; FIXED_SET values the set the active player holds. */
-  readonly nextTradeBonus = computed(() => {
-    const s = this.gameState();
-    const set = findValidCardSetInHand(this.activePlayer().cards, s.settings.cardTradeMode);
-
-    return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
-  });
-
-  readonly availableCardSet = computed(() => {
-    const p = this.activePlayer();
-    const set = findValidCardSetInHand(p.cards, this.gameState().settings.cardTradeMode);
-
-    if (!set) {
-      return null;
-    }
-
-    return [set[0].id, set[1].id, set[2].id] as [string, string, string];
-  });
+  /** The viewer may trade now: DEPLOY on their own turn, no set traded yet this turn (D7). */
+  readonly canTradeCards = computed(
+    () =>
+      this.gameState().phase === 'DEPLOY' &&
+      this.gateway.canActNow() &&
+      !this.gameState().setTradedThisTurn,
+  );
 
   readonly sourceNode = computed(() => {
     const id = this.sourceId();
@@ -189,68 +164,35 @@ export class MapBoardComponent {
     });
   }
 
-  readonly edges = computed<EdgeLine[]>(() => {
-    const g = this.graph();
+  /** Territories the current source may attack or reinforce. */
+  readonly validTargets = computed(() => {
     const src = this.sourceId();
-    const seen = new Set<string>();
-    const result: EdgeLine[] = [];
 
-    for (const from of g.territoryList) {
-      for (const toId of from.neighbors) {
-        const pairKey = [from.id, toId].sort().join('--');
+    return new Set<TerritoryId>(
+      src
+        ? this.graph()
+            .territoryList.map((t) => t.id)
+            .filter((id) => this.isValidTargetForSource(id))
+        : [],
+    );
+  });
 
-        if (seen.has(pairKey)) {
-          continue;
-        }
+  /** DEPLOY badges of the active player's territories under the FRIENDLY_NEIGHBORS cap (D3). */
+  readonly deployQuotas = computed(() => {
+    const quotas = new Map<TerritoryId, DeployQuotaBadge>();
+    const s = this.gameState();
 
-        seen.add(pairKey);
+    if (!this.isDeployCapped() || s.phase !== 'DEPLOY') {
+      return quotas;
+    }
 
-        const to = g.territories[toId];
-
-        if (!to) {
-          continue;
-        }
-
-        const isHighlighted = src === from.id || src === to.id;
-        const dx = Math.abs(from.centroid.x - to.centroid.x);
-
-        if (dx > 650) {
-          const leftNode = from.centroid.x < to.centroid.x ? from : to;
-          const rightNode = from.centroid.x < to.centroid.x ? to : from;
-
-          result.push({
-            key: `${pairKey}-left`,
-            x1: leftNode.centroid.x,
-            y1: leftNode.centroid.y,
-            x2: 0,
-            y2: leftNode.centroid.y,
-            isWrapAround: true,
-            isHighlighted,
-          });
-          result.push({
-            key: `${pairKey}-right`,
-            x1: rightNode.centroid.x,
-            y1: rightNode.centroid.y,
-            x2: 1200,
-            y2: rightNode.centroid.y,
-            isWrapAround: true,
-            isHighlighted,
-          });
-        } else {
-          result.push({
-            key: pairKey,
-            x1: from.centroid.x,
-            y1: from.centroid.y,
-            x2: to.centroid.x,
-            y2: to.centroid.y,
-            isWrapAround: false,
-            isHighlighted,
-          });
-        }
+    for (const t of this.graph().territoryList) {
+      if (s.territories[t.id].ownerId === this.activePlayer().id) {
+        quotas.set(t.id, this.getQuotaForTerritory(t.id));
       }
     }
 
-    return result;
+    return quotas;
   });
 
   onTerritoryClick(clickedId: TerritoryId): void {
@@ -387,14 +329,6 @@ export class MapBoardComponent {
     } else {
       this.clearSelection();
     }
-  }
-
-  /** Owner of the capital on this territory: revealed capitals, or the viewer's pending one. */
-  capitalOwner(territoryId: TerritoryId): string | null {
-    const s = this.gameState();
-    const all = { ...(s.capitals ?? {}), ...(s.pendingCapitals ?? {}) };
-
-    return Object.keys(all).find((playerId) => all[playerId] === territoryId) ?? null;
   }
 
   /** The mission card as one catalog sentence. */
@@ -647,44 +581,11 @@ export class MapBoardComponent {
     return false;
   }
 
-  isWrapAroundPair(a: TerritoryNode, b: TerritoryNode): boolean {
-    return Math.abs(a.centroid.x - b.centroid.x) > 650;
-  }
-
   getArmies(id: TerritoryId): number {
     return this.gameState().territories[id]?.armies ?? 0;
   }
 
-  getTerritoryOwnerId(id: TerritoryId): string {
-    return this.gameState().territories[id]?.ownerId ?? '';
-  }
-
-  getOwnerColor(id: TerritoryId): string {
-    const ownerId = this.gameState().territories[id]?.ownerId;
-
-    return this.getPlayerColorById(ownerId);
-  }
-
-  getPlayerColorById(playerId?: string | null): string {
-    return this.gameState().players.find((p) => p.id === playerId)?.color ?? '#475569';
-  }
-
   getPlayerName(playerId: string): string {
     return this.gameState().players.find((p) => p.id === playerId)?.name ?? playerId;
-  }
-
-  getOwnedCount(playerId: string): number {
-    return Object.values(this.gameState().territories).filter((t) => t.ownerId === playerId).length;
-  }
-
-  getSymbolIcon(symbol: string): string {
-    const icons: Record<string, string> = {
-      INFANTRY: '💂',
-      CAVALRY: '🐎',
-      ARTILLERY: '💣',
-      WILD: '⭐',
-    };
-
-    return icons[symbol] ?? '🃏';
   }
 }

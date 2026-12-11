@@ -43,14 +43,14 @@ p {
 }
 
 [data-part='lots-left'] {
-  color: #94a3b8;
+  color: var(--ink-soft);
   font-size: 0.78rem;
 }
 
 [data-part='countdown'] {
   align-self: flex-start;
-  background: #7f1d1d;
-  color: #fecaca;
+  background: var(--danger);
+  color: var(--parchment);
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
   font-weight: 800;
@@ -61,7 +61,7 @@ p {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--player-color, #475569);
+  background: var(--player-color, var(--sepia));
 }
 
 /* ---- Bidders ---- */
@@ -69,20 +69,20 @@ p {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  background: #0f172a;
-  border: 1px solid var(--player-color, #334155);
+  background: var(--parchment);
+  border: 1px solid var(--player-color, var(--sepia));
   padding: 0.3rem 0.6rem;
   border-radius: 8px;
 }
 
 [data-part='budget'] {
-  color: #94a3b8;
+  color: var(--ink-soft);
   font-size: 0.78rem;
 }
 
 button {
-  background: #d97706;
-  color: #fff;
+  background: var(--gold);
+  color: var(--parchment);
   border: none;
   border-radius: 6px;
   padding: 0.3rem 0.65rem;
@@ -95,14 +95,14 @@ button {
   }
 
   &:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--continent-europe);
     outline-offset: 2px;
   }
 }
 
 /* ---- Budgets ---- */
 [data-part='budgets'] {
-  color: #cbd5e1;
+  color: var(--ink);
   font-size: 0.75rem;
 
   & li {

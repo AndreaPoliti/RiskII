@@ -8,27 +8,24 @@
 [data-part='backdrop'] {
   position: fixed;
   inset: 0;
-  background: rgba(9, 16, 29, 0.9);
+  background: rgb(58 40 22 / 75%);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1.2rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  color: #f8fafc;
+  font-family: var(--font-body);
+  color: var(--ink);
 }
 
 [data-part='modal'] {
   width: 100%;
   max-width: 1140px;
-  background: #111c2d;
-  border: 1px solid #334155;
+  background: var(--parchment);
+  border: 1px solid var(--sepia);
   border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 20px 50px rgb(58 40 22 / 50%);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -50,7 +47,7 @@ button {
   border-radius: 6px;
   font-weight: 700;
   cursor: pointer;
-  color: #fff;
+  color: var(--parchment);
 }
 
 /* ---- Header ---- */
@@ -59,8 +56,8 @@ button {
   justify-content: space-between;
   align-items: center;
   padding: 0.9rem 1.4rem;
-  background: #0f172a;
-  border-bottom: 1px solid #1e293b;
+  background: var(--parchment);
+  border-bottom: 1px solid var(--parchment-deep);
 
   & h2 {
     margin: 0;
@@ -75,8 +72,8 @@ button {
 }
 
 [data-part='brand-badge'] {
-  background: #d97706;
-  color: #fff;
+  background: var(--gold);
+  color: var(--parchment);
   font-weight: 900;
   padding: 0.25rem 0.6rem;
   border-radius: 4px;
@@ -86,28 +83,28 @@ button {
   font-size: 0.78rem;
   padding: 0.3rem 0.7rem;
   border-radius: 99px;
-  background: #1e293b;
-  color: #94a3b8;
-  border: 1px solid #334155;
+  background: var(--parchment-deep);
+  color: var(--ink-soft);
+  border: 1px solid var(--sepia);
 
   &[data-mode='HOST'],
   &[data-mode='GUEST'] {
-    background: #064e3b;
-    color: #6ee7b7;
-    border-color: #059669;
+    background: var(--success);
+    color: var(--success);
+    border-color: var(--success);
   }
 }
 
 [data-part='btn-resume'] {
-  background: #334155;
-  color: #f8fafc;
+  background: var(--sepia);
+  color: var(--ink);
   padding: 0.45rem 0.95rem;
 }
 
 /* ---- P2P bar ---- */
 [data-part='p2p-bar'] {
-  background: #16243a;
-  border-bottom: 1px solid #1e293b;
+  background: var(--parchment-deep);
+  border-bottom: 1px solid var(--parchment-deep);
   padding: 0.75rem 1.4rem;
 }
 
@@ -127,14 +124,14 @@ button {
 
 [data-part='p2p-label'] {
   font-size: 0.82rem;
-  color: #cbd5e1;
+  color: var(--ink);
   font-weight: 600;
 }
 
 [data-part='p2p-input'] {
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 1px solid var(--sepia);
   padding: 0.45rem 0.65rem;
   border-radius: 6px;
   font-size: 0.82rem;
@@ -148,20 +145,20 @@ button {
 }
 
 [data-part='p2p-divider'] {
-  color: #64748b;
+  color: var(--ink-soft);
   font-size: 0.8rem;
   font-style: italic;
 }
 
 [data-part='btn-host'],
 [data-part='btn-join'] {
-  background: #2563eb;
+  background: var(--continent-europe);
   padding: 0.48rem 0.85rem;
   font-size: 0.82rem;
 }
 
 [data-part='btn-join'] {
-  background: #059669;
+  background: var(--success);
 }
 
 [data-part='p2p-active-bar'] {
@@ -171,8 +168,8 @@ button {
 }
 
 [data-part='room-code-badge'] {
-  background: #f59e0b;
-  color: #0f172a;
+  background: var(--gold);
+  color: var(--parchment);
   font-weight: 900;
   padding: 0.2rem 0.65rem;
   border-radius: 6px;
@@ -183,12 +180,12 @@ button {
 
 [data-part='p2p-hint'] {
   font-size: 0.82rem;
-  color: #cbd5e1;
+  color: var(--ink);
 }
 
 [data-part='btn-disconnect'] {
-  background: #7f1d1d;
-  color: #fecaca;
+  background: var(--danger);
+  color: var(--parchment);
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;
 }
@@ -203,8 +200,8 @@ button {
 
 [data-part='lobby-card'] {
   min-width: 0;
-  background: #0b1320;
-  border: 1px solid #1e293b;
+  background: var(--parchment);
+  border: 1px solid var(--parchment-deep);
   border-radius: 8px;
   padding: 1rem;
   display: flex;
@@ -222,15 +219,15 @@ button {
   & h3 {
     margin: 0;
     font-size: 1rem;
-    color: #38bdf8;
-    border-bottom: 1px solid #1e293b;
+    color: var(--seal-red);
+    border-bottom: 1px solid var(--parchment-deep);
     padding-bottom: 0.45rem;
   }
 }
 
 [data-part='guest-lock-tag'] {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--ink-soft);
   font-weight: 500;
   margin-left: 0.4rem;
 }
@@ -238,7 +235,7 @@ button {
 [data-part='field-label'] {
   display: block;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--ink-soft);
   margin-bottom: 0.35rem;
 }
 
@@ -249,17 +246,17 @@ button {
 
 [data-part='variant-option'] {
   flex: 1;
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1px solid #334155;
+  background: var(--parchment-deep);
+  color: var(--ink);
+  border: 1px solid var(--sepia);
   padding: 0.5rem;
   font-weight: 600;
   font-size: 0.8rem;
 
   &[aria-pressed='true'] {
-    background: #1d4ed8;
-    color: #fff;
-    border-color: #60a5fa;
+    background: var(--continent-europe);
+    color: var(--parchment);
+    border-color: var(--continent-europe);
   }
 }
 
@@ -281,7 +278,7 @@ button {
     align-items: center;
     gap: 0.35rem;
     font-size: 0.82rem;
-    color: #e2e8f0;
+    color: var(--ink);
   }
 }
 
@@ -290,7 +287,7 @@ button {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.76rem;
-  color: #fbbf24;
+  color: var(--gold);
 }
 
 /* ---- Advanced panel: map variant and the single settings ---- */
@@ -303,7 +300,7 @@ button {
   & summary {
     cursor: pointer;
     font-size: 0.8rem;
-    color: #94a3b8;
+    color: var(--ink-soft);
   }
 }
 
@@ -322,13 +319,13 @@ button {
     flex-direction: column;
     gap: 0.2rem;
     font-size: 0.76rem;
-    color: #94a3b8;
+    color: var(--ink-soft);
   }
 
   & select {
-    background: #0f172a;
-    color: #f8fafc;
-    border: 1px solid #334155;
+    background: var(--parchment);
+    color: var(--ink);
+    border: 1px solid var(--sepia);
     padding: 0.35rem 0.5rem;
     border-radius: 5px;
     font-size: 0.8rem;
@@ -350,9 +347,9 @@ button {
 }
 
 [data-part='btn-sm'] {
-  background: #1e293b;
-  color: #38bdf8;
-  border: 1px solid #0284c7;
+  background: var(--parchment-deep);
+  color: var(--seal-red);
+  border: 1px solid var(--continent-europe);
   padding: 0.28rem 0.6rem;
   border-radius: 5px;
   font-size: 0.76rem;
@@ -368,14 +365,14 @@ button {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  background: #111c2d;
+  background: var(--parchment);
   padding: 0.38rem 0.55rem;
   border-radius: 6px;
-  border-left: 4px solid var(--player-color, #ef4444);
+  border-left: 4px solid var(--player-color, var(--danger));
 
   &[data-mine] {
-    outline: 1px solid #38bdf8;
-    background: #17253b;
+    outline: 1px solid var(--seal-red);
+    background: var(--parchment-deep);
   }
 }
 
@@ -390,9 +387,9 @@ button {
 [data-part='name-input'],
 [data-part='type-select'],
 [data-part='save-input'] {
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 1px solid var(--sepia);
   padding: 0.38rem 0.55rem;
   border-radius: 5px;
   font-size: 0.8rem;
@@ -407,7 +404,7 @@ button {
 }
 
 [data-part='btn-claim'] {
-  background: #0284c7;
+  background: var(--continent-europe);
   padding: 0.3rem 0.55rem;
   border-radius: 4px;
   font-size: 0.74rem;
@@ -415,12 +412,15 @@ button {
 
 [data-part='btn-remove'] {
   background: transparent;
-  color: #ef4444;
+  color: var(--danger);
 }
 
 [data-part='btn-start-game'] {
   margin-top: auto;
-  background: #d97706;
+  background: var(--seal-red);
+  color: var(--parchment);
+  font-family: var(--font-display);
+  letter-spacing: 1px;
   padding: 0.7rem;
   font-size: 0.92rem;
   font-weight: 800;
@@ -429,11 +429,11 @@ button {
 [data-part='guest-waiting-box'] {
   margin-top: auto;
   text-align: center;
-  background: #1e293b;
+  background: var(--parchment-deep);
   padding: 0.65rem;
   border-radius: 6px;
   font-size: 0.84rem;
-  color: #38bdf8;
+  color: var(--seal-red);
 }
 
 /* ---- Saves ---- */
@@ -447,7 +447,7 @@ button {
 }
 
 [data-part='btn-save-manual'] {
-  background: #0284c7;
+  background: var(--continent-europe);
   padding: 0.42rem 0.75rem;
   border-radius: 5px;
   font-size: 0.78rem;
@@ -465,14 +465,14 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #111c2d;
-  border: 1px solid #1e293b;
+  background: var(--parchment);
+  border: 1px solid var(--parchment-deep);
   padding: 0.55rem 0.7rem;
   border-radius: 6px;
 
   &[data-autosave] {
-    border-color: #eab308;
-    background: rgba(234, 179, 8, 0.07);
+    border-color: var(--gold);
+    background: rgb(176 138 50 / 10%);
   }
 }
 
@@ -490,8 +490,8 @@ button {
 }
 
 [data-part='autosave-tag'] {
-  background: #eab308;
-  color: #0f172a;
+  background: var(--gold);
+  color: var(--parchment);
   font-size: 0.65rem;
   font-weight: 900;
   padding: 0.05rem 0.35rem;
@@ -500,12 +500,12 @@ button {
 
 [data-part='save-details'] {
   font-size: 0.76rem;
-  color: #cbd5e1;
+  color: var(--ink);
 }
 
 [data-part='save-date'] {
   font-size: 0.7rem;
-  color: #64748b;
+  color: var(--ink-soft);
 }
 
 [data-part='save-buttons'] {
@@ -514,22 +514,22 @@ button {
 }
 
 [data-part='btn-load'] {
-  background: #059669;
+  background: var(--success);
   padding: 0.38rem 0.65rem;
   border-radius: 5px;
   font-size: 0.76rem;
 }
 
 [data-part='btn-delete'] {
-  background: #7f1d1d;
-  color: #fecaca;
+  background: var(--danger);
+  color: var(--parchment);
   padding: 0.38rem 0.5rem;
   border-radius: 5px;
 }
 
 [data-part='empty-saves'] {
   text-align: center;
-  color: #64748b;
+  color: var(--ink-soft);
   padding: 1.8rem 0.5rem;
   font-size: 0.82rem;
 }

@@ -23,11 +23,12 @@ No game server is needed: one browser hosts the match and the others connect to 
 
 ## Status
 
-Version 0.3.0 implements the Classic mode with the `GameSettings` of SPEC 4.1.
+Version 0.4.0 implements the Classic mode with the `GameSettings` of SPEC 4.1.
 The lobby offers two rule presets: Risiko! classic (the default) and the Risk II house rules.
+The board is an antique-style world map with real territory shapes, five map views, paper cards and an animated battle view.
 Two settings are missing: `gameMode` and a custom choice of the extra islands.
 [docs/SPEC.md](docs/SPEC.md) also plans Same-Time mode, I-COM diplomacy, 16 historical generals,
-a tournament and five map views. These are not built yet.
+and a tournament. These are not built yet.
 See [docs/SPEC-GAP-ANALYSIS.md](docs/SPEC-GAP-ANALYSIS.md) for the full comparison and known issues.
 
 ## Quick start

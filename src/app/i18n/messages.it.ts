@@ -166,6 +166,27 @@ export const MESSAGES_IT = {
     FORTIFY: '3. FORTIFICAZIONE',
     GAME_OVER: 'PARTITA CONCLUSA',
   },
+  map: {
+    label: 'Mappa del mondo: seleziona un territorio',
+    cartoucheTitle: 'Orbis Terrarum',
+    cartoucheSubtitle: 'Tabula belli ad usum ducum',
+    north: 'N',
+  },
+  mapView: {
+    label: 'Vista mappa',
+    POLITICAL: 'Politica',
+    CONTINENTS: 'Continenti',
+    BORDER_THREAT: 'Minaccia',
+    TROOP_STRENGTH: 'Truppe',
+    CARDS_HELD: 'Carte',
+    continentBonus: '{name} +{bonus}',
+    threatLow: 'Sicuro',
+    threatHigh: 'In pericolo',
+    troopsLow: 'Poche',
+    troopsHigh: 'Molte',
+    cardsOwned: 'Tuo: +2 allo scambio',
+    cardsHeld: 'In mano, non tuo',
+  },
   board: {
     turn: 'Turno',
     nextTrade: 'Prossimo Tris:',
@@ -189,6 +210,12 @@ export const MESSAGES_IT = {
   cards: {
     trayTitle: 'Carte di {name} ({count}):',
     wild: 'JOLLY',
+    handLabel: 'Le tue carte',
+    handTitle: 'Carte ({count})',
+    pickHint: 'Scegli 3 carte: {picked}/3',
+    tradeSet: 'Gioca il tris (+{count})',
+    tradeInvalid: 'Tris non valido',
+    ownedBonus: '+2',
   },
   combat: {
     badge: '⚔️ RAPPORTO DI BATTAGLIA',
@@ -208,6 +235,7 @@ export const MESSAGES_IT = {
     blitzToEnd: '⚡ Blitz Fino in Fondo',
     retreat: 'Ritirati / Chiudi',
     continue: 'Continua',
+    dieLabel: 'Dado: {value}',
   },
   setup: {
     allocation: '{name}: scegli un territorio libero',

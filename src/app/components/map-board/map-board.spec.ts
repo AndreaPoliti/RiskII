@@ -101,7 +101,7 @@ describe('MapBoardComponent setup and goals', () => {
     gateway.dispatch({ type: 'CHOOSE_CAPITAL', playerId: 'p1', territoryId: own.id });
     await fixture.whenStable();
 
-    const node = element.querySelector(`[data-part="territory-node"][data-territory="${own.id}"]`)!;
+    const node = element.querySelector(`[data-part="territory-seal"][data-territory="${own.id}"]`)!;
     expect(node.querySelector('[data-part="capital-mark"]')).not.toBeNull();
   });
 });
@@ -147,7 +147,9 @@ describe('MapBoardComponent rule options', () => {
 
   it('shows the deployed/max badge under FRIENDLY_NEIGHBORS only', async () => {
     const capped = await renderGame({ deployCap: 'FRIENDLY_NEIGHBORS' });
-    expect(capped.element.querySelectorAll('[data-part="quota-pill-text"]').length).toBeGreaterThan(0);
+    expect(capped.element.querySelectorAll('[data-part="quota-pill-text"]').length).toBeGreaterThan(
+      0,
+    );
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -169,11 +171,21 @@ describe('MapBoardComponent rule options', () => {
       }));
     });
     const tradeButton = () => element.querySelector<HTMLButtonElement>('[data-part="trade-set"]')!;
+    const pickThree = async () => {
+      for (const button of [
+        ...element.querySelectorAll<HTMLButtonElement>('[data-part="territory-card"]'),
+      ].slice(0, 3)) {
+        button.click();
+      }
+      await fixture.whenStable();
+    };
 
+    await pickThree();
     expect(tradeButton().disabled).toBe(false);
     tradeButton().click();
     await fixture.whenStable();
 
+    await pickThree();
     expect(tradeButton().disabled).toBe(true);
   });
 

@@ -1,0 +1,235 @@
+<svg
+  [attr.viewBox]="viewBox"
+  data-part="map-svg"
+  role="group"
+  [attr.data-view]="view()"
+  [attr.aria-label]="'map.label' | translate"
+>
+  <defs>
+    <pattern id="sea-waves" width="28" height="14" patternUnits="userSpaceOnUse">
+      <path data-part="wave" d="M0 9 q7 -6 14 0 t14 0" />
+    </pattern>
+    <filter id="paper-grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11" />
+      <feColorMatrix
+        type="matrix"
+        values="0 0 0 0 0.36  0 0 0 0 0.24  0 0 0 0 0.1  0 0 0 -1.6 1.15"
+      />
+    </filter>
+    <radialGradient id="vignette" r="0.75">
+      <stop offset="0.62" data-part="vignette-clear" />
+      <stop offset="1" data-part="vignette-dark" />
+    </radialGradient>
+    <marker
+      id="arrow-head"
+      viewBox="0 0 10 10"
+      refX="7"
+      refY="5"
+      markerWidth="5"
+      markerHeight="5"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 L3 5 Z" data-part="arrow-tip" />
+    </marker>
+    <symbol id="crown" viewBox="-6 -5 12 9">
+      <path d="M-5 3 L-6 -4 L-2.5 -0.5 L0 -5 L2.5 -0.5 L6 -4 L5 3 Z" />
+    </symbol>
+  </defs>
+
+  <!-- Paper, sea and graticule -->
+  <rect [attr.width]="width" [attr.height]="height" data-part="parchment" />
+  <path [attr.d]="sphereD" data-part="sea" />
+  <path [attr.d]="sphereD" data-part="sea-waves" />
+  <path [attr.d]="graticuleD" data-part="graticule" />
+  <path [attr.d]="sphereD" data-part="sphere-edge" />
+  <path [attr.d]="unclaimedD" data-part="unclaimed-land" />
+  <path [attr.d]="inertLandD()" data-part="inert-land" />
+
+  <!-- Sea routes between neighbors that share no border -->
+  <g data-part="routes-layer">
+    @for (r of seaRoutes(); track r.route + r.from) {
+      <line
+        data-part="route-line"
+        [attr.data-route]="r.route"
+        [attr.data-wrap-around]="r.isWrapAround ? '' : null"
+        [attr.data-highlighted]="isRouteHighlighted(r.from, r.to) ? '' : null"
+        [attr.x1]="r.x1"
+        [attr.y1]="r.y1"
+        [attr.x2]="r.x2"
+        [attr.y2]="r.y2"
+      />
+    }
+  </g>
+
+  <!-- Territory shapes -->
+  <g data-part="territories-layer">
+    @for (t of territories(); track t.id) {
+      <g
+        data-part="territory-node"
+        [attr.data-territory]="t.id"
+        [attr.data-continent]="t.continentId"
+        [attr.data-player]="state().territories[t.id].ownerId"
+        [attr.data-source]="sourceId() === t.id ? '' : null"
+        [attr.data-target]="targetId() === t.id ? '' : null"
+        [attr.data-valid-target]="validTargets().has(t.id) ? '' : null"
+        [attr.data-level]="paint()[t.id].level"
+        [attr.data-highlight]="paint()[t.id].highlight ? '' : null"
+        (click)="territorySelect.emit(t.id)"
+      >
+        <title>{{ t.name }}</title>
+        <path [attr.d]="t.d" data-part="territory-shape" />
+        @if (t.isSmall) {
+          <circle [attr.cx]="t.anchor.x" [attr.cy]="t.anchor.y" r="14" data-part="island-halo" />
+        }
+      </g>
+    }
+  </g>
+
+  <!-- Attack or move arrow, inked on when the target is chosen -->
+  <g data-part="arrow-layer" [attr.data-phase]="state().phase">
+    @for (part of arrow(); track part.d) {
+      <path
+        data-part="attack-arrow"
+        pathLength="1"
+        [attr.d]="part.d"
+        [attr.data-head]="part.head ? '' : null"
+      />
+    }
+  </g>
+
+  <!-- Name labels, under the seals -->
+  <g data-part="labels-layer">
+    @for (t of territories(); track t.id) {
+      <text
+        data-part="territory-label"
+        text-anchor="middle"
+        [attr.x]="t.anchor.x"
+        [attr.y]="t.anchor.y + labelOffset"
+      >
+        {{ t.name }}
+      </text>
+    }
+  </g>
+
+  <!-- Wax seals with the armies -->
+  <g data-part="seals-layer">
+    @for (t of territories(); track t.id) {
+      <g
+        data-part="territory-seal"
+        [attr.data-territory]="t.id"
+        [attr.data-player]="state().territories[t.id].ownerId"
+        [attr.data-source]="sourceId() === t.id ? '' : null"
+        [attr.transform]="'translate(' + t.anchor.x + ' ' + t.anchor.y + ')'"
+        (click)="territorySelect.emit(t.id)"
+      >
+        <circle r="10.5" data-part="seal" />
+        <circle r="8" data-part="seal-rim" />
+        <text y="3.7" text-anchor="middle" data-part="army-count">
+          {{ state().territories[t.id].armies }}
+        </text>
+
+        @if (quotas().get(t.id); as q) {
+          <g transform="translate(14 -11)" [attr.data-full]="q.remainingAllowed === 0 ? '' : null">
+            <rect x="-11" y="-6" width="22" height="10" rx="2" data-part="quota-pill" />
+            <text y="1.6" text-anchor="middle" data-part="quota-pill-text">
+              {{ q.alreadyDeployed }}/{{ q.maxPerTurn }}
+            </text>
+          </g>
+        }
+
+        @if (capitalOwner(t.id); as capitalPlayerId) {
+          <use
+            href="#crown"
+            x="-7"
+            y="-19"
+            width="14"
+            height="10"
+            data-part="capital-mark"
+            [attr.data-player]="capitalPlayerId"
+          />
+        }
+      </g>
+    }
+  </g>
+
+  <!-- Legend of the current view, in the bottom-left corner outside the globe -->
+  @if (view() === 'CONTINENTS') {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + legendY + ')'">
+      <rect width="150" height="112" rx="3" data-part="legend-frame" />
+      @for (c of continents(); track c.id; let i = $index) {
+        <g [attr.data-continent]="c.id" [attr.transform]="'translate(10 ' + (16 + i * 16) + ')'">
+          <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+          <text x="18" data-part="legend-text">
+            {{ 'mapView.continentBonus' | translate: { name: c.name, bonus: c.bonusArmies } }}
+          </text>
+        </g>
+      }
+    </g>
+  }
+
+  @if (scaleLegend(); as scale) {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + (legendY + 62) + ')'">
+      <rect width="170" height="50" rx="3" data-part="legend-frame" />
+      @for (level of levels; track level) {
+        <rect
+          [attr.x]="10 + level * 25"
+          y="10"
+          width="25"
+          height="12"
+          data-part="legend-swatch"
+          [attr.data-level]="level"
+        />
+      }
+      <text x="10" y="38" data-part="legend-text">{{ scale.low | translate }}</text>
+      <text x="160" y="38" text-anchor="end" data-part="legend-text">
+        {{ scale.high | translate }}
+      </text>
+    </g>
+  }
+
+  @if (view() === 'CARDS_HELD') {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + (legendY + 62) + ')'">
+      <rect width="190" height="50" rx="3" data-part="legend-frame" />
+      <g transform="translate(10 18)" data-level="1" data-highlight>
+        <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+        <text x="18" data-part="legend-text">{{ 'mapView.cardsOwned' | translate }}</text>
+      </g>
+      <g transform="translate(10 36)" data-level="0" data-highlight>
+        <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+        <text x="18" data-part="legend-text">{{ 'mapView.cardsHeld' | translate }}</text>
+      </g>
+    </g>
+  }
+
+  <!-- Vignette, paper grain and ornaments -->
+  <rect [attr.width]="width" [attr.height]="height" data-part="vignette" />
+  <rect [attr.width]="width" [attr.height]="height" data-part="paper-grain" />
+
+  <g data-part="decor" aria-hidden="true">
+    <g transform="translate(26 22)">
+      <rect width="230" height="56" rx="3" data-part="cartouche" />
+      <rect x="5" y="5" width="220" height="46" rx="2" data-part="cartouche-inner" />
+      <text x="115" y="31" text-anchor="middle" data-part="cartouche-title">
+        {{ 'map.cartoucheTitle' | translate }}
+      </text>
+      <text x="115" y="44" text-anchor="middle" data-part="cartouche-subtitle">
+        {{ 'map.cartoucheSubtitle' | translate }}
+      </text>
+    </g>
+    <g [attr.transform]="'translate(' + (width - 70) + ' ' + (height - 66) + ')'">
+      <circle r="40" data-part="rose-ring" />
+      <circle r="33" data-part="rose-ring" />
+      <path
+        data-part="rose-minor"
+        transform="rotate(45)"
+        d="M0 -27 L5 -5 L27 0 L5 5 L0 27 L-5 5 L-27 0 L-5 -5 Z"
+      />
+      <path data-part="rose-major" d="M0 -38 L6 -6 L38 0 L6 6 L0 38 L-6 6 L-38 0 L-6 -6 Z" />
+      <path
+        data-part="rose-shade"
+        d="M0 -38 L6 -6 L0 0 Z M38 0 L6 6 L0 0 Z M0 38 L-6 6 L0 0 Z M-38 0 L-6 -6 L0 0 Z"
+      />
+      <text y="-44" text-anchor="middle" data-part="rose-north">{{ 'map.north' | translate }}</text>
+    </g>
+  </g>
+</svg>

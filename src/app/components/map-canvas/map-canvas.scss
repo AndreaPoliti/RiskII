@@ -1,0 +1,193 @@
+/*
+ * Map canvas: territory shapes, seals, labels, routes and selection states.
+ * Element and [data-part] / [data-*] selectors only. Owner tint mixes --player-color into the paper.
+ */
+
+/* The host sets the width; the SVG height follows the viewBox ratio */
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---- Territories ---- */
+[data-part='territory-node'] {
+  cursor: pointer;
+}
+
+[data-part='territory-shape'] {
+  fill: color-mix(in oklab, var(--player-color, var(--parchment-deep)) 48%, var(--parchment));
+  fill-rule: evenodd;
+  stroke: var(--ink-soft);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+  transition:
+    fill 0.2s ease,
+    stroke-width 0.15s ease;
+}
+
+[data-part='territory-node']:hover [data-part='territory-shape'] {
+  fill: color-mix(in oklab, var(--player-color, var(--parchment-deep)) 62%, var(--parchment));
+  stroke: var(--ink);
+  stroke-width: 1.1;
+}
+
+[data-part='territory-node'][data-source] [data-part='territory-shape'] {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+
+[data-part='territory-node'][data-target] [data-part='territory-shape'] {
+  stroke: var(--seal-red);
+  stroke-width: 2.2;
+}
+
+[data-part='territory-node'][data-valid-target] [data-part='territory-shape'] {
+  stroke: var(--seal-red);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.4;
+  animation: march 0.8s linear infinite;
+}
+
+[data-part='island-halo'] {
+  fill: color-mix(in oklab, var(--player-color, var(--parchment-deep)) 25%, transparent);
+  stroke: var(--ink-soft);
+  stroke-width: 0.7;
+  stroke-dasharray: 2 2;
+}
+
+@keyframes march {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* ---- Routes and attack ---- */
+[data-part='route-line'] {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.7;
+}
+
+[data-part='route-line'][data-highlighted] {
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  opacity: 1;
+}
+
+/* The arrow inks itself on: pathLength=1 lets one dash cover the whole curve */
+[data-part='attack-arrow'] {
+  fill: none;
+  stroke: var(--seal-red);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ink-on 0.45s ease-out forwards;
+  pointer-events: none;
+}
+
+[data-part='attack-arrow'][data-head] {
+  marker-end: url(#arrow-head);
+}
+
+[data-phase='FORTIFY'] [data-part='attack-arrow'] {
+  stroke: var(--ink);
+}
+
+[data-part='arrow-tip'] {
+  fill: var(--seal-red);
+}
+
+@keyframes ink-on {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- Seals ---- */
+[data-part='territory-seal'] {
+  cursor: pointer;
+}
+
+[data-part='seal'] {
+  fill: color-mix(in oklab, var(--player-color, var(--sepia)) 80%, var(--ink));
+  stroke: color-mix(in oklab, var(--player-color, var(--sepia)) 55%, black);
+  stroke-width: 1.2;
+}
+
+[data-part='seal-rim'] {
+  fill: none;
+  stroke: rgb(255 255 255 / 35%);
+  stroke-width: 0.6;
+  stroke-dasharray: 1.2 1;
+}
+
+[data-part='territory-seal'][data-source] [data-part='seal'] {
+  stroke: var(--parchment);
+  stroke-width: 2;
+}
+
+[data-part='army-count'] {
+  fill: #fffaf0;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+[data-part='quota-pill'] {
+  fill: var(--parchment);
+  stroke: var(--ink-soft);
+  stroke-width: 0.6;
+}
+
+[data-full] [data-part='quota-pill'] {
+  fill: var(--seal-red);
+}
+
+[data-part='quota-pill-text'] {
+  fill: var(--ink);
+  font-size: 7px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+[data-full] [data-part='quota-pill-text'] {
+  fill: var(--parchment);
+}
+
+[data-part='capital-mark'] {
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 0.6;
+}
+
+/* ---- Labels ---- */
+[data-part='territory-label'] {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 8.5px;
+  paint-order: stroke;
+  stroke: rgb(241 228 196 / 80%);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-part='territory-node'][data-valid-target] [data-part='territory-shape'] {
+    animation: none;
+  }
+
+  [data-part='attack-arrow'] {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

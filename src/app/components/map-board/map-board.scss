@@ -1,5 +1,7 @@
+@use '../../map-art/map-viewbox.generated' as viewbox;
+
 /*
- * Map board: top HUD, SVG map, combat report and phase controls.
+ * Map board: layout, side panels, card tray and phase controls in the antique theme.
  * Element and [data-part] / [data-*] selectors only; player colors come from
  * --player-color, published per [data-player] by PlayerColorSheetService.
  */
@@ -9,124 +11,26 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #0b1320;
-  color: #e2e8f0;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  background: var(--leather);
+  color: var(--ink);
+  font-family: var(--font-body);
   user-select: none;
 }
 
 button {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   font-weight: 700;
-  border: none;
-  padding: 0.5rem 0.85rem;
-  border-radius: 6px;
+  border: 1px solid var(--ink);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius);
   cursor: pointer;
-}
+  box-shadow: 0 1px 0 rgb(58 40 22 / 40%);
 
-/* ---- Top HUD ---- */
-[data-part='hud-top'] {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.55rem 1.2rem;
-  background: #111c2d;
-  border-bottom: 1px solid #1e293b;
-  gap: 0.75rem;
-}
-
-[data-part='brand-group'] {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-[data-part='badge-title'] {
-  background: #d97706;
-  color: #fff;
-  font-weight: 800;
-  padding: 0.25rem 0.6rem;
-  border-radius: 4px;
-  letter-spacing: 1px;
-}
-
-[data-part='turn-pill'],
-[data-part='phase-pill'] {
-  background: #1e293b;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-}
-
-[data-part='phase-pill'] {
-  font-weight: 700;
-  color: #38bdf8;
-  border: 1px solid #0284c7;
-}
-
-[data-part='players-strip'] {
-  display: flex;
-  gap: 0.5rem;
-}
-
-[data-part='player-chip'] {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.28rem 0.65rem;
-  border-radius: 6px;
-  background: #0f172a;
-  border: 2px solid var(--player-color, transparent);
-  font-size: 0.8rem;
-  opacity: 0.6;
-  transition: all 0.2s;
-
-  &[data-active] {
-    opacity: 1;
-    background: #1e293b;
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
-
-  &[data-eliminated] {
-    text-decoration: line-through;
-    opacity: 0.25;
-  }
-}
-
-[data-part='color-dot'],
-[data-part='dot'] {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-  background: var(--player-color, #475569);
-}
-
-[data-part='p-count'] {
-  color: #94a3b8;
-  font-size: 0.75rem;
-}
-
-[data-part='card-badge'] {
-  background: #334155;
-  padding: 0.05rem 0.35rem;
-  border-radius: 4px;
-  font-size: 0.72rem;
-}
-
-[data-part='controls'] {
-  display: flex;
-  gap: 0.4rem;
-}
-
-[data-part='lobby-toggle'] {
-  background: #1e293b;
-  color: #38bdf8;
-  border: 1px solid #38bdf8;
-  padding: 0.35rem 0.65rem;
-  font-weight: 400;
-  font-size: 0.78rem;
 }
 
 /* ---- Map ---- */
@@ -138,123 +42,47 @@ button {
   justify-content: center;
   overflow: hidden;
   padding: 0.4rem;
+  min-height: 0;
+  container-type: size;
 }
 
-[data-part='tactical-svg'] {
-  width: 100%;
-  height: 100%;
-  max-width: 1400px;
-  background: radial-gradient(circle at center, #13233a 0%, #09101d 100%);
-  border: 1px solid #1e293b;
-  border-radius: 8px;
+/* The frame hugs the map: the largest box of the map's aspect ratio that fits the viewport */
+app-map-canvas {
+  aspect-ratio: viewbox.$map-aspect;
+  width: min(100cqw - 1rem, (100cqh - 1rem) * viewbox.$map-aspect);
+  border: 3px double var(--gold);
+  box-shadow: var(--panel-shadow);
 }
 
-[data-part='route-line'] {
-  stroke: rgba(148, 163, 184, 0.25);
-  stroke-width: 2;
-  stroke-dasharray: 5, 5;
-
-  &[data-wrap-around] {
-    stroke: rgba(56, 189, 248, 0.35);
-  }
-
-  &[data-highlighted] {
-    stroke: #facc15;
-    stroke-width: 3;
-    stroke-dasharray: none;
-  }
-}
-
-[data-part='attack-vector-line'] {
-  stroke: #ef4444;
-  stroke-width: 4;
-  stroke-dasharray: 6, 4;
-}
-
-[data-part='node-circle'] {
-  stroke: #0f172a;
-  stroke-width: 2.5;
-  transition: all 0.15s ease;
-}
-
-[data-part='territory-node'] {
-  cursor: pointer;
-
-  &:hover [data-part='node-circle'] {
-    stroke: #ffffff;
-    stroke-width: 3.5;
-  }
-
-  &[data-source] [data-part='node-circle'] {
-    stroke: #ffffff;
-    stroke-width: 5;
-  }
-
-  &[data-target] [data-part='node-circle'] {
-    stroke: #facc15;
-    stroke-width: 5;
-  }
-
-  &[data-valid-target] [data-part='node-circle'] {
-    stroke: #fde047;
-    stroke-width: 3.5;
-  }
-}
-
-[data-part='army-count'] {
-  fill: #ffffff;
-  font-weight: 900;
-  font-size: 14px;
-  text-shadow: 0 1px 3px #000;
-  pointer-events: none;
-}
-
-[data-part='quota-pill-text'] {
-  fill: #fde047;
-  font-size: 9px;
-  font-weight: 800;
-  pointer-events: none;
-}
-
-[data-part='territory-label'] {
-  fill: #cbd5e1;
-  font-size: 10.5px;
-  font-weight: 600;
-  text-shadow:
-    0 1px 3px #000,
-    0 0 4px #000;
-  pointer-events: none;
-}
-
-/* ---- Cards tray ---- */
-[data-part='cards-tray'] {
+/* ---- Floating panels: mission and card hand ---- */
+[data-part='mission'] {
   position: absolute;
-  bottom: 12px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid #334155;
+  top: 12px;
+  right: 16px;
+  max-width: 260px;
   padding: 0.4rem 0.75rem;
-  border-radius: 8px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+
+  & p {
+    margin: 0.2rem 0 0;
+    font-style: italic;
+  }
 }
 
 [data-part='tray-title'] {
-  font-size: 0.78rem;
-  color: #94a3b8;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
 }
 
-[data-part='card-mini'] {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  background: #1e293b;
-  border: 1px solid #475569;
-  padding: 0.2rem 0.5rem;
-  border-radius: 5px;
-  font-size: 0.75rem;
+app-card-hand {
+  position: absolute;
+  bottom: 10px;
+  left: 16px;
+  z-index: 10;
 }
 
 /* ---- Slider and number input ---- */
@@ -262,57 +90,53 @@ button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #0f172a;
-  padding: 0.3rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid #334155;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--sepia);
+  background: var(--parchment-deep);
 
   & input[type='range'] {
     width: 120px;
-    accent-color: #f59e0b;
+    accent-color: var(--seal-red);
     cursor: pointer;
   }
 }
 
 [data-part='num-input'] {
   width: 54px;
-  background: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #475569;
-  border-radius: 5px;
-  padding: 0.3rem 0.4rem;
-  font-weight: 800;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 1px solid var(--sepia);
+  border-radius: 3px;
+  padding: 0.25rem 0.4rem;
+  font-family: var(--font-body);
+  font-weight: 700;
   text-align: center;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
 }
 
-[data-part='quota-full-warn'] {
-  font-size: 0.82rem;
-  color: #fca5a5;
-  background: #7f1d1d;
-  padding: 0.35rem 0.7rem;
-  border-radius: 6px;
+[data-part='quota-full-warn'],
+[data-part='error-banner'] {
+  color: var(--parchment);
+  background: var(--danger);
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius);
   font-weight: 700;
 }
 
 [data-part='error-banner'] {
   position: absolute;
   top: 12px;
-  background: rgba(185, 28, 28, 0.95);
-  color: white;
-  padding: 0.4rem 1rem;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
   z-index: 60;
+  box-shadow: var(--panel-shadow);
 }
 
 /* ---- Bottom HUD ---- */
 [data-part='hud-bottom'] {
-  min-height: 88px;
-  padding: 0.75rem 1.5rem;
-  background: #111c2d;
-  border-top: 1px solid #1e293b;
+  min-height: 80px;
+  padding: 0.6rem 1.4rem;
+  background: var(--parchment);
+  border-top: 2px solid var(--gold);
   display: flex;
   align-items: center;
 }
@@ -323,30 +147,42 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+
+  & h3 {
+    margin: 0 0 0.2rem;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
 }
 
-[data-part='panel-main'] h3 {
-  margin: 0 0 0.25rem 0;
-  font-size: 1.02rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+[data-part='dot'] {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  background: var(--player-color, var(--sepia));
 }
 
 [data-part='highlight-number'] {
-  background: #f59e0b;
-  color: #0f172a;
-  padding: 0.1rem 0.55rem;
-  border-radius: 6px;
-  font-weight: 900;
+  background: var(--seal-red);
+  color: var(--parchment);
+  padding: 0 0.5rem;
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-weight: 700;
 }
 
 /* Hint lines under a phase title; setup-step marks the 3-army setup step */
 [data-part='formula-hint'],
 [data-part='setup-step'] {
   margin: 0;
-  font-size: 0.8rem;
-  color: #94a3b8;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--ink-soft);
 }
 
 [data-part='action-buttons'] {
@@ -358,39 +194,41 @@ button {
 /* ---- Button variants ---- */
 button[data-variant='close-modal'] {
   background: transparent;
-  color: #94a3b8;
+  border: none;
+  box-shadow: none;
+  color: var(--ink-soft);
   font-size: 1.4rem;
   line-height: 1;
   padding: 0 0.3rem;
 }
 
-button[data-variant='action'] {
-  background: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #475569;
-}
-
-button[data-variant='combat'] {
-  background: #dc2626;
-  color: white;
-}
-
-button[data-variant='blitz'] {
-  background: #d97706;
-  color: #fff;
+button[data-variant='action'],
+button[data-variant='secondary'] {
+  background: var(--parchment-deep);
+  color: var(--ink);
 }
 
 button[data-variant='secondary'] {
-  background: #334155;
-  color: #cbd5e1;
+  border-color: var(--sepia);
+  font-weight: 400;
+}
+
+button[data-variant='combat'] {
+  background: var(--seal-red);
+  color: var(--parchment);
+}
+
+button[data-variant='blitz'] {
+  background: var(--gold);
+  color: var(--ink);
 }
 
 button[data-variant='next-phase'] {
-  background: #0284c7;
-  color: white;
+  background: var(--continent-europe);
+  color: var(--parchment);
 }
 
 button[data-variant='end-turn'] {
-  background: #059669;
-  color: white;
+  background: var(--success);
+  color: var(--parchment);
 }

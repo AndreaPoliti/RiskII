@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how RisikII is built today, version 0.3.0.
+This document describes how RisikII is built today, version 0.4.0.
 The target architecture lives in [SPEC.md](SPEC.md), section 2. Differences are listed in [SPEC-GAP-ANALYSIS.md](SPEC-GAP-ANALYSIS.md).
 
 ## Layers
@@ -68,7 +68,12 @@ All services are root singletons (`providedIn: 'root'`). `PeerTransport` is a pl
 | --- | --- |
 | `app.ts`, `app.html` | Root component. Always shows the map and the HotSeat dialog, shows the lobby as an overlay when open. Creates `PlayerColorSheetService`. |
 | `app.config.ts` | Providers: global error listeners, empty router, service worker in production. |
-| `components/map-board/` | SVG map, top HUD, bottom phase panel with the setup steps, combat modal, card tray, mission panel. |
+| `components/map-board/` | Board container: map canvas, bottom phase panel with the setup steps, battle modal, card hand, mission panel. |
+| `components/battle-modal/`, `components/die-face/` | Battle report: generals, SVG d6 dice duel by duel, occupy and attack actions. |
+| `components/card-hand/`, `components/territory-card/` | The viewer's hand: pick three cards, see the set value, trade; each card on paper with silhouette, symbol and +2 badge. |
+| `components/map-canvas/` | Antique SVG world map: territory shapes, wax seals, labels, sea routes, selection; emits the clicked territory. |
+| `components/hud/` | Top bar: turn, phase, next trade value, victory goal, player chips, map view switch, lobby button. |
+| `map-art/` | Generated territory geometry (`pnpm map:build`), sea routes between neighbors that share no border, `paintMap` for the five map views. |
 | `components/election-auction/` | ELECTION auction panel: current lot, high bid, countdown, +5 and +10 raises, budgets. |
 | `components/hot-seat-handoff/` | Modal `<dialog>` that covers the board until the next HotSeat human confirms. |
 | `components/game-lobby/` | Lobby overlay: P2P bar, map variant, match settings, player slots, saves list, PWA install button. |

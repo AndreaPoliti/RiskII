@@ -1,13 +1,14 @@
 {
   "name": "risk2",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "map:build": "node scripts/map/build-map-geometry.mjs"
   },
   "private": true,
   "packageManager": "pnpm@12.16.1",
@@ -28,10 +29,15 @@
     "@angular/build": "^22.2.5",
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.0",
+    "d3-delaunay": "^6.0.6",
+    "d3-geo": "^3.1.2",
     "husky": "^9.1.7",
     "jsdom": "^30.0.0",
+    "polygon-clipping": "^0.15.7",
     "prettier": "^3.8.1",
+    "topojson-client": "^3.1.0",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "world-atlas": "^2.0.2"
   }
 }
