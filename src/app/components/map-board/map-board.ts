@@ -4,7 +4,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { areTerritoriesAdjacent, buildMapGraph } from '@engine/map/map-graph.helper';
 import { MapVariant, TerritoryId } from '@engine/map/map.models';
-import { findValidCardSetInHand, getCardTradeBonus } from '@engine/rules/cards.helper';
 import { MissionCard } from '@engine/models/game.models';
 import {
   getTerritoryDeployQuota,
@@ -13,6 +12,7 @@ import {
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
 import { formatList, MessageKey, translate } from '@app/i18n/translate';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
+import { CardHandComponent } from '../card-hand/card-hand';
 import { ElectionAuctionComponent } from '../election-auction/election-auction.component';
 import { HudComponent } from '../hud/hud';
 import { PHASE_LABELS, VICTORY_LABELS } from '../hud/hud-labels';
@@ -24,6 +24,7 @@ const ROUND_ROBIN_STEP = 3;
 
 @Component({
   imports: [
+    CardHandComponent,
     CommonModule,
     FormsModule,
     ElectionAuctionComponent,
@@ -84,24 +85,13 @@ export class MapBoardComponent {
     return this.dismissedCombatId() !== cmb.id;
   });
 
-  /** Armies of the next trade; FIXED_SET values the set the active player holds. */
-  readonly nextTradeBonus = computed(() => {
-    const s = this.gameState();
-    const set = findValidCardSetInHand(this.activePlayer().cards, s.settings.cardTradeMode);
-
-    return getCardTradeBonus(s.settings.cardTradeMode, s.cardTradesCount, set ?? []);
-  });
-
-  readonly availableCardSet = computed(() => {
-    const p = this.activePlayer();
-    const set = findValidCardSetInHand(p.cards, this.gameState().settings.cardTradeMode);
-
-    if (!set) {
-      return null;
-    }
-
-    return [set[0].id, set[1].id, set[2].id] as [string, string, string];
-  });
+  /** The viewer may trade now: DEPLOY on their own turn, no set traded yet this turn (D7). */
+  readonly canTradeCards = computed(
+    () =>
+      this.gameState().phase === 'DEPLOY' &&
+      this.gateway.canActNow() &&
+      !this.gameState().setTradedThisTurn,
+  );
 
   readonly sourceNode = computed(() => {
     const id = this.sourceId();
@@ -595,16 +585,5 @@ export class MapBoardComponent {
 
   getPlayerName(playerId: string): string {
     return this.gameState().players.find((p) => p.id === playerId)?.name ?? playerId;
-  }
-
-  getSymbolIcon(symbol: string): string {
-    const icons: Record<string, string> = {
-      INFANTRY: '💂',
-      CAVALRY: '🐎',
-      ARTILLERY: '💣',
-      WILD: '⭐',
-    };
-
-    return icons[symbol] ?? '🃏';
   }
 }

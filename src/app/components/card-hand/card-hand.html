@@ -1,0 +1,37 @@
+<section data-part="card-hand" [attr.aria-label]="'cards.handLabel' | translate">
+  <header>
+    <span data-part="tray-title">
+      {{ 'cards.handTitle' | translate: { count: cards().length } }}
+    </span>
+    <span data-part="pick-hint">
+      {{ 'cards.pickHint' | translate: { picked: selection().length } }}
+    </span>
+  </header>
+
+  <ul>
+    @for (c of cards(); track c.id) {
+      <li [attr.data-card]="c.id">
+        <app-territory-card
+          [card]="c"
+          [name]="nameOf(c)"
+          [selected]="isSelected(c.id)"
+          [owned]="isOwned(c)"
+          (toggle)="toggle(c.id)"
+        />
+      </li>
+    }
+  </ul>
+
+  <button
+    type="button"
+    data-part="trade-set"
+    [disabled]="!canTrade() || !isValidSet()"
+    (click)="confirmTrade()"
+  >
+    @if (setValue(); as value) {
+      {{ 'cards.tradeSet' | translate: { count: value } }}
+    } @else {
+      {{ 'cards.tradeInvalid' | translate }}
+    }
+  </button>
+</section>

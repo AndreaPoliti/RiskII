@@ -210,6 +210,12 @@ export const MESSAGES_IT = {
   cards: {
     trayTitle: 'Carte di {name} ({count}):',
     wild: 'JOLLY',
+    handLabel: 'Le tue carte',
+    handTitle: 'Carte ({count})',
+    pickHint: 'Scegli 3 carte: {picked}/3',
+    tradeSet: 'Gioca il tris (+{count})',
+    tradeInvalid: 'Tris non valido',
+    ownedBonus: '+2',
   },
   combat: {
     badge: '⚔️ RAPPORTO DI BATTAGLIA',

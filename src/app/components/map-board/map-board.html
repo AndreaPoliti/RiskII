@@ -22,32 +22,14 @@
       </aside>
     }
 
-    <!-- Card tray of the local player -->
+    <!-- Hand of the local player: pick three cards and trade them -->
     @if (!gateway.myViewerPlayer().isAi && gateway.myViewerPlayer().cards.length > 0) {
-      <div data-part="cards-tray">
-        <span data-part="tray-title">
-          {{
-            'cards.trayTitle'
-              | translate
-                : {
-                    name: gateway.myViewerPlayer().name,
-                    count: gateway.myViewerPlayer().cards.length,
-                  }
-          }}
-        </span>
-        @for (c of gateway.myViewerPlayer().cards; track c.id) {
-          <div data-part="card-mini">
-            <span data-part="card-symbol">{{ getSymbolIcon(c.symbol) }}</span>
-            <span data-part="card-name">
-              {{
-                c.territoryId
-                  ? graph().territories[c.territoryId]?.name
-                  : ('cards.wild' | translate)
-              }}
-            </span>
-          </div>
-        }
-      </div>
+      <app-card-hand
+        [state]="gameState()"
+        [viewerId]="gateway.myViewerPlayer().id"
+        [canTrade]="canTradeCards()"
+        (trade)="tradeCards($event)"
+      />
     }
 
     <!-- Central combat report: dice and outcome -->
@@ -387,18 +369,6 @@
           </div>
 
           <div data-part="action-buttons">
-            @if (availableCardSet(); as cardSet) {
-              <button
-                type="button"
-                data-part="trade-set"
-                data-variant="blitz"
-                [disabled]="gameState().setTradedThisTurn"
-                (click)="tradeCards(cardSet)"
-              >
-                {{ 'deploy.trade' | translate: { count: nextTradeBonus() } }}
-              </button>
-            }
-
             @if (sourceNode() && selectedDeployQuota(); as q) {
               @if (q.remainingAllowed > 0) {
                 <div data-part="slider-group">

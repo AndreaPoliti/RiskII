@@ -54,34 +54,22 @@ app-map-canvas {
   box-shadow: var(--panel-shadow);
 }
 
-/* ---- Floating panels: mission and card tray ---- */
-[data-part='mission'],
-[data-part='cards-tray'] {
+/* ---- Floating panels: mission and card hand ---- */
+[data-part='mission'] {
   position: absolute;
+  top: 12px;
+  right: 16px;
+  max-width: 260px;
+  padding: 0.4rem 0.75rem;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
   box-shadow: var(--panel-shadow);
-  padding: 0.4rem 0.75rem;
-}
-
-[data-part='mission'] {
-  top: 12px;
-  right: 16px;
-  max-width: 260px;
 
   & p {
     margin: 0.2rem 0 0;
     font-style: italic;
   }
-}
-
-[data-part='cards-tray'] {
-  bottom: 12px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
 }
 
 [data-part='tray-title'] {
@@ -90,15 +78,11 @@ app-map-canvas {
   color: var(--ink-soft);
 }
 
-[data-part='card-mini'] {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  background: var(--parchment-deep);
-  border: 1px solid var(--sepia);
-  padding: 0.2rem 0.5rem;
-  border-radius: 3px;
-  font-size: 0.85rem;
+app-card-hand {
+  position: absolute;
+  bottom: 10px;
+  left: 16px;
+  z-index: 10;
 }
 
 /* ---- Slider and number input ---- */
