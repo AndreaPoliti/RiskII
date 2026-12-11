@@ -9,15 +9,12 @@ dialog {
   display: none;
   max-width: 28rem;
   padding: 1.5rem;
-  border: 1px solid #334155;
+  border: 1px solid var(--sepia);
   border-radius: 12px;
-  background: #111c2d;
-  color: #f8fafc;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: var(--font-body);
+  box-shadow: 0 20px 50px rgb(58 40 22 / 50%);
 }
 
 dialog[open] {
@@ -27,7 +24,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background: rgba(9, 16, 29, 0.97);
+  background: rgb(58 40 22 / 75%);
   backdrop-filter: blur(8px);
 }
 
@@ -39,7 +36,7 @@ h2 {
 
 p {
   margin: 0;
-  color: #cbd5e1;
+  color: var(--ink);
   line-height: 1.5;
 }
 
@@ -48,18 +45,18 @@ button {
   padding: 0.6rem 1.1rem;
   border: none;
   border-radius: 8px;
-  background: #2563eb;
-  color: #f8fafc;
+  background: var(--continent-europe);
+  color: var(--ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 button:hover {
-  background: #1d4ed8;
+  background: var(--continent-europe);
 }
 
 button:focus-visible {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid var(--continent-europe);
   outline-offset: 2px;
 }

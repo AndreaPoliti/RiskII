@@ -1,0 +1,37 @@
+<header data-part="hud-top">
+  <div data-part="brand-group">
+    <span data-part="badge-title">RISIK II</span>
+    <span data-part="turn-pill">
+      {{ 'board.turn' | translate }} <strong>#{{ gameState().turnNumber }}</strong>
+    </span>
+    <span data-part="phase-pill">{{ phaseLabels[gameState().phase] | translate }}</span>
+    <span data-part="turn-pill">
+      {{ 'board.nextTrade' | translate }} <strong>+{{ nextTradeBonus() }}</strong>
+    </span>
+    <span data-part="turn-pill">
+      {{ 'board.victory' | translate }} <strong>{{ victoryLabel() | translate }}</strong>
+    </span>
+  </div>
+
+  <ul data-part="players-strip">
+    @for (p of gameState().players; track p.id; let idx = $index) {
+      <li
+        data-part="player-chip"
+        [attr.data-active]="idx === gameState().activePlayerIndex ? '' : null"
+        [attr.data-eliminated]="p.isEliminated ? '' : null"
+        [attr.data-player]="p.id"
+      >
+        <span data-part="color-dot"></span>
+        <span data-part="p-name">{{ p.isAi ? '🤖 ' : '' }}{{ p.name }}</span>
+        <span data-part="p-count">{{
+          'board.territoryCount' | translate: { count: ownedCounts().get(p.id) ?? 0 }
+        }}</span>
+        <span data-part="card-badge">🃏 {{ p.cards.length }}</span>
+      </li>
+    }
+  </ul>
+
+  <button type="button" data-part="lobby-toggle" (click)="gateway.openLobby()">
+    {{ 'board.lobbyToggle' | translate }}
+  </button>
+</header>

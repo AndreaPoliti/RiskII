@@ -33,7 +33,7 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Aspect | Detail |
 | --- | --- |
 | In scope | 6 continents, 42 base territories and 6 Risk II islands, adjacency lists, continent bonuses, SVG centroids. |
-| Out of scope | Per-island selection, custom continent bonus modes, real territory shapes (`svgPath` is never filled). |
+| Out of scope | Per-island selection, custom continent bonus modes. Territory shapes live in the UI, not in the engine (`svgPath` stays empty). |
 | Files | `src/engine/map/`. |
 
 - `buildMapGraph('CLASSIC_42')` drops the six `isRisk2Exclusive` territories and prunes their edges.
@@ -212,12 +212,19 @@ Guests cannot save or load. Their screen shows the host's state.
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | SVG board 1200 by 650, routes between centroids, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card tray, mission panel, error banner. |
-| Out of scope | The five map views of SPEC section 10, real territory shapes, animated attack arrows. |
-| Files | `components/map-board/`, `components/election-auction/`, `services/ui/player-color-sheet.service.ts`. |
+| In scope | Antique world map with real territory shapes, wax-seal army badges, sea routes, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card tray, mission panel, error banner. |
+| Out of scope | The five map views of SPEC section 10, animated attack arrows. |
+| Files | `components/map-board/`, `components/map-canvas/`, `components/hud/`, `map-art/`, `components/election-auction/`, `services/ui/player-color-sheet.service.ts`, `scripts/map/`. |
 
-- A route whose endpoints are more than 650 units apart is drawn as two half lines to the map edges.
-- Valid targets for the selected source glow.
+- Territory shapes come from Natural Earth 50m, projected with Natural Earth 1 into a 1200 wide oval world map.
+  `pnpm map:build` writes `map-art/territory-geometry.generated.ts`; edit `scripts/map/territory-regions.mjs`, never the output.
+- Countries map to territories. A country shared by several territories is cut by the Voronoi cells of their seeds.
+- Neighbours whose shapes share no border are joined by a dashed sea route; land neighbours touch on the map.
+- On CLASSIC_42 the 6 Risk II islands are drawn as plain land that cannot be selected.
+- Small islands get a dashed ring so they stay visible and clickable.
+
+- A route whose endpoints are more than half the map apart is drawn as two short stubs towards the map edges.
+- Valid targets for the selected source get a marching dashed red border.
 - The top HUD shows turn, phase, next trade value, victory goal and each player's territory and card counts.
 - The card tray shows the local viewer's cards, or the active player's cards offline after the HotSeat handoff.
 - While another player or the AI acts, the panel shows whose turn it is and a "last battle" button.
