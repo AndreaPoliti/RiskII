@@ -127,4 +127,22 @@ describe('MapCanvasComponent', () => {
     expect(egypt.hasAttribute('data-highlight')).toBe(true);
     expect(element.querySelectorAll('[data-part="territory-node"][data-highlight]').length).toBe(1);
   });
+
+  it('draws a curved arrow from source to target, split in two across the Pacific', async () => {
+    await render(viewOf('CLASSIC_42'), { sourceId: 'brazil', targetId: 'north_africa' });
+    let arrows = element.querySelectorAll('[data-part="attack-arrow"]');
+    expect(arrows.length).toBe(1);
+    expect(arrows[0].getAttribute('d')).toContain('Q');
+    expect(arrows[0].hasAttribute('data-head')).toBe(true);
+
+    await render(viewOf('CLASSIC_42'), { sourceId: 'alaska', targetId: 'kamchatka' });
+    arrows = element.querySelectorAll('[data-part="attack-arrow"]');
+    expect(arrows.length).toBe(2);
+    expect(element.querySelectorAll('[data-part="attack-arrow"][data-head]').length).toBe(1);
+  });
+
+  it('draws no arrow without both ends', async () => {
+    await render(viewOf('CLASSIC_42'), { sourceId: 'brazil' });
+    expect(element.querySelector('[data-part="attack-arrow"]')).toBeNull();
+  });
 });

@@ -1,0 +1,66 @@
+/*
+ * Die face: carved bone for the defender, sealing wax for the attacker.
+ * Element and [data-part] / [data-*] selectors only. The tumble runs once, on insertion.
+ */
+
+:host {
+  display: block;
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: tumble 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+
+[data-part='die-body'] {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+[data-side='attacker'] [data-part='die-body'] {
+  fill: var(--seal-red);
+}
+
+[data-side='attacker'] [data-part='pip'] {
+  fill: var(--parchment);
+}
+
+[data-side='defender'] [data-part='die-body'] {
+  fill: #f6efdc;
+}
+
+[data-side='defender'] [data-part='pip'] {
+  fill: var(--ink);
+}
+
+svg[data-win] [data-part='die-body'] {
+  stroke: var(--gold);
+  stroke-width: 2.6;
+}
+
+svg[data-unused] {
+  opacity: 0.35;
+}
+
+@keyframes tumble {
+  from {
+    transform: translateY(-14px) rotate(-200deg) scale(0.6);
+    opacity: 0;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg {
+    animation: none;
+  }
+}

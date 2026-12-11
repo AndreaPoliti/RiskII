@@ -80,12 +80,34 @@ svg {
   opacity: 1;
 }
 
-[data-part='attack-vector-line'] {
+/* The arrow inks itself on: pathLength=1 lets one dash cover the whole curve */
+[data-part='attack-arrow'] {
+  fill: none;
   stroke: var(--seal-red);
-  stroke-width: 2.6;
-  stroke-dasharray: 7 4;
+  stroke-width: 3;
   stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ink-on 0.45s ease-out forwards;
   pointer-events: none;
+}
+
+[data-part='attack-arrow'][data-head] {
+  marker-end: url(#arrow-head);
+}
+
+[data-phase='FORTIFY'] [data-part='attack-arrow'] {
+  stroke: var(--ink);
+}
+
+[data-part='arrow-tip'] {
+  fill: var(--seal-red);
+}
+
+@keyframes ink-on {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 /* ---- Seals ---- */
@@ -162,5 +184,10 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   [data-part='territory-node'][data-valid-target] [data-part='territory-shape'] {
     animation: none;
+  }
+
+  [data-part='attack-arrow'] {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

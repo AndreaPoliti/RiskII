@@ -1,0 +1,165 @@
+/*
+ * Battle modal: a parchment dispatch over the map with the two generals and the actions.
+ * Element and [data-part] / [data-*] selectors only; generals take --player-color by [data-player].
+ */
+
+[data-part='combat-modal-backdrop'] {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(58 40 22 / 55%);
+  backdrop-filter: blur(2px);
+}
+
+[data-part='combat-modal'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: 92%;
+  max-width: 580px;
+  padding: 1.1rem 1.3rem;
+  background: var(--parchment);
+  border: 3px double var(--gold);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgb(58 40 22 / 60%);
+  color: var(--ink);
+  font-family: var(--font-body);
+  animation: unfold 0.2s ease-out;
+}
+
+@keyframes unfold {
+  from {
+    transform: scale(0.94) rotate(-1deg);
+    opacity: 0;
+  }
+}
+
+[data-part='combat-modal-header'] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--sepia);
+}
+
+[data-part='combat-badge'] {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.2rem;
+  letter-spacing: 1px;
+}
+
+[data-part='rounds-tag'] {
+  padding: 0.1rem 0.5rem;
+  background: var(--gold);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* ---- Generals ---- */
+[data-part='combatants-row'] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+[data-part='combatant-box'] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.55rem 0.8rem;
+  background: var(--parchment-deep);
+  border-left: 5px solid var(--player-color, var(--seal-red));
+  border-radius: var(--radius);
+
+  &[data-role='defender'] {
+    align-items: flex-end;
+    border-left: none;
+    border-right: 5px solid var(--player-color, var(--continent-europe));
+  }
+
+  & h4 {
+    margin: 0.1rem 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.15rem;
+  }
+}
+
+[data-part='role-label'] {
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  color: var(--ink-soft);
+}
+
+[data-part='general-name'] {
+  font-style: italic;
+  font-size: 0.85rem;
+}
+
+[data-part='armies-left'] {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+[data-part='loss-pill'] {
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  background: var(--danger);
+  color: var(--parchment);
+  border-radius: var(--radius);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+[data-part='vs-divider'] {
+  font-family: var(--font-display);
+  color: var(--sepia);
+}
+
+/* ---- Buttons ---- */
+button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button[data-variant='close-modal'] {
+  padding: 0 0.3rem;
+  background: transparent;
+  border: none;
+  color: var(--ink-soft);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+button[data-variant='combat'] {
+  background: var(--seal-red);
+  color: var(--parchment);
+}
+
+button[data-variant='blitz'] {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+button[data-variant='action'],
+button[data-variant='secondary'] {
+  background: var(--parchment-deep);
+  color: var(--ink);
+}
+
+button[data-variant='next-phase'] {
+  background: var(--continent-europe);
+  color: var(--parchment);
+}

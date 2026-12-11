@@ -235,6 +235,7 @@ export const MESSAGES_IT = {
     blitzToEnd: '⚡ Blitz Fino in Fondo',
     retreat: 'Ritirati / Chiudi',
     continue: 'Continua',
+    dieLabel: 'Dado: {value}',
   },
   setup: {
     allocation: '{name}: scegli un territorio libero',

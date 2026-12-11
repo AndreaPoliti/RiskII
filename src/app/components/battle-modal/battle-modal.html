@@ -1,0 +1,163 @@
+<div data-part="combat-modal-backdrop" (click)="dismiss.emit()">
+  <article
+    data-part="combat-modal"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'combat.badge' | translate"
+    (click)="$event.stopPropagation()"
+  >
+    <header data-part="combat-modal-header">
+      <h3 data-part="combat-badge">{{ 'combat.badge' | translate }}</h3>
+      @if (report().roundsFought > 1) {
+        <span data-part="rounds-tag">{{
+          'combat.blitzRounds' | translate: { count: report().roundsFought }
+        }}</span>
+      }
+      <button
+        type="button"
+        data-variant="close-modal"
+        [attr.aria-label]="'combat.close' | translate"
+        (click)="dismiss.emit()"
+      >
+        &times;
+      </button>
+    </header>
+
+    <!-- The two generals -->
+    <div data-part="combatants-row">
+      <section
+        data-part="combatant-box"
+        data-role="attacker"
+        [attr.data-player]="report().attackerPlayerId"
+      >
+        <span data-part="role-label">{{ 'combat.attacker' | translate }}</span>
+        <span data-part="general-name">{{ playerName(report().attackerPlayerId) }}</span>
+        <h4>{{ territoryName(report().fromId) }}</h4>
+        <p data-part="armies-left">
+          {{ 'combat.armies' | translate }} <strong>{{ report().attackerRemainingArmies }}</strong>
+          @if (report().attackerLosses > 0) {
+            <span data-part="loss-pill">-{{ report().attackerLosses }}</span>
+          }
+        </p>
+      </section>
+
+      <span data-part="vs-divider">{{ 'combat.versus' | translate }}</span>
+
+      <section
+        data-part="combatant-box"
+        data-role="defender"
+        [attr.data-player]="report().defenderPlayerId"
+      >
+        <span data-part="role-label">{{ 'combat.defender' | translate }}</span>
+        <span data-part="general-name">{{ playerName(report().defenderPlayerId) }}</span>
+        <h4>{{ territoryName(report().toId) }}</h4>
+        <p data-part="armies-left">
+          {{ 'combat.armies' | translate }} <strong>{{ report().defenderRemainingArmies }}</strong>
+          @if (report().defenderLosses > 0) {
+            <span data-part="loss-pill">-{{ report().defenderLosses }}</span>
+          }
+        </p>
+      </section>
+    </div>
+
+    <!-- Dice, paired duel by duel; the track restarts the tumble on every new report -->
+    <div data-part="dice-arena">
+      <div data-part="dice-column">
+        <span data-part="dice-col-title">{{ 'combat.attackDice' | translate }}</span>
+        @for (roll of report().attackerRolls; track report().id + '-a' + i; let i = $index) {
+          <app-die-face
+            data-side="attacker"
+            side="attacker"
+            [value]="roll"
+            [win]="duelWon(i, 'attacker')"
+            [unused]="i >= report().diceDuels.length"
+          />
+        }
+      </div>
+
+      <ol data-part="duel-outcomes-column" [attr.aria-label]="'combat.duels' | translate">
+        @for (duel of report().diceDuels; track report().id + '-d' + $index) {
+          <li data-part="duel-outcome-pill" [attr.data-attacker-won]="duel.attackerWon ? '' : null">
+            @if (duel.attackerWon) {
+              {{
+                'combat.attackerWins'
+                  | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
+              }}
+            } @else {
+              {{
+                'combat.defenderWins'
+                  | translate: { attack: duel.attackerRoll, defense: duel.defenderRoll }
+              }}
+            }
+          </li>
+        }
+      </ol>
+
+      <div data-part="dice-column">
+        <span data-part="dice-col-title">{{ 'combat.defenseDice' | translate }}</span>
+        @for (roll of report().defenderRolls; track report().id + '-b' + i; let i = $index) {
+          <app-die-face
+            data-side="defender"
+            side="defender"
+            [value]="roll"
+            [win]="duelWon(i, 'defender')"
+            [unused]="i >= report().diceDuels.length"
+          />
+        }
+      </div>
+    </div>
+
+    @if (report().conquered) {
+      <p data-part="conquered-banner">{{ 'combat.conquered' | translate }}</p>
+    }
+
+    <!-- Actions, on the player's own turn -->
+    @if (canAct()) {
+      <footer data-part="combat-modal-footer">
+        @if (occupation(); as occ) {
+          <div data-part="modal-occupy-controls">
+            <label for="occupy-amount">
+              {{
+                'occupy.extraLabel'
+                  | translate: { territory: territoryName(occ.toId), max: occ.maxArmies }
+              }}
+            </label>
+            <div data-part="slider-group">
+              <input
+                id="occupy-amount"
+                type="range"
+                [min]="0"
+                [max]="occ.maxArmies"
+                [value]="occupyAmount()"
+                (input)="onOccupyInput($event)"
+              />
+              <output data-part="num-output">{{ occupyAmount() }}</output>
+              <button type="button" data-variant="blitz" (click)="occupy.emit(occupyAmount())">
+                {{ 'occupy.confirm' | translate: { count: occupyAmount() } }}
+              </button>
+              <button type="button" data-variant="action" (click)="occupy.emit(occ.maxArmies)">
+                {{ 'board.allTroops' | translate: { count: occ.maxArmies } }}
+              </button>
+            </div>
+          </div>
+        } @else if (canKeepAttacking()) {
+          <div data-part="modal-attack-actions">
+            <button type="button" data-variant="combat" (click)="continueAttack.emit('SINGLE')">
+              {{ 'combat.rollAgain' | translate }}
+            </button>
+            <button type="button" data-variant="blitz" (click)="continueAttack.emit('BLITZ')">
+              {{ 'combat.blitzToEnd' | translate }}
+            </button>
+            <button type="button" data-variant="secondary" (click)="dismiss.emit()">
+              {{ 'combat.retreat' | translate }}
+            </button>
+          </div>
+        } @else {
+          <button type="button" data-variant="next-phase" (click)="dismiss.emit()">
+            {{ 'combat.continue' | translate }} &rarr;
+          </button>
+        }
+      </footer>
+    }
+  </article>
+</div>

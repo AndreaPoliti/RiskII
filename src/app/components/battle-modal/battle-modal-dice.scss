@@ -1,0 +1,107 @@
+/*
+ * Battle modal, lower half: dice arena, duel outcomes, conquest banner and footer controls.
+ * Split from battle-modal.scss to keep each stylesheet within the style budget.
+ */
+
+[data-part='dice-arena'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  background: var(--parchment-deep);
+  border: 1px solid var(--sepia);
+  border-radius: var(--radius);
+}
+
+[data-part='dice-column'],
+[data-part='duel-outcomes-column'] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+[data-part='duel-outcomes-column'] {
+  flex: 1.5;
+  margin: 1.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-part='dice-col-title'] {
+  font-size: 0.75rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+[data-part='duel-outcome-pill'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.6rem;
+  box-sizing: border-box;
+  padding: 0 0.6rem;
+  background: rgb(80 112 143 / 18%);
+  border: 1px solid var(--continent-europe);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  font-weight: 700;
+
+  &[data-attacker-won] {
+    background: rgb(143 43 32 / 15%);
+    border-color: var(--seal-red);
+  }
+}
+
+[data-part='conquered-banner'] {
+  margin: 0;
+  padding: 0.4rem;
+  background: rgb(82 112 60 / 20%);
+  border: 1px solid var(--success);
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  text-align: center;
+}
+
+/* ---- Footer ---- */
+[data-part='combat-modal-footer'] {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--sepia);
+}
+
+[data-part='modal-attack-actions'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+[data-part='modal-occupy-controls'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+[data-part='slider-group'] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  & input[type='range'] {
+    flex: 1;
+    accent-color: var(--seal-red);
+  }
+}
+
+[data-part='num-output'] {
+  min-width: 2rem;
+  font-weight: 700;
+  text-align: center;
+}
