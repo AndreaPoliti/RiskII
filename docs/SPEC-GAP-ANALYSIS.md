@@ -1,6 +1,6 @@
 # SPEC gap analysis
 
-This page compares version 0.3.0 with [SPEC.md](SPEC.md) and lists known issues.
+This page compares version 0.4.0 with [SPEC.md](SPEC.md) and lists known issues.
 The fix plan is in [plans/_fix-known-issues.md](plans/_fix-known-issues.md).
 The comparison with the original Risiko! board game rules is in [RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md).
 
