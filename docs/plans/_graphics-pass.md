@@ -27,8 +27,8 @@ territory names in the i18n catalog.
 
 ## WS2 Map views
 
-- [ ] WS2-T1 `paintMap` for Political, Continents, Border Threat, Troop Strength, Cards Held.
-- [ ] WS2-T2 View switcher in the HUD and CSS levels on `data-level` and `data-highlight`.
+- [x] WS2-T1 `paintMap` for Political, Continents, Border Threat, Troop Strength, Cards Held.
+- [x] WS2-T2 View switcher in the HUD and CSS levels on `data-level` and `data-highlight`.
 
 ## WS3 Cards
 

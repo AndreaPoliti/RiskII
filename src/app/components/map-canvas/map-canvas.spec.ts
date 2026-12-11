@@ -41,7 +41,7 @@ describe('MapCanvasComponent', () => {
     expect(element.querySelector('[data-part="inert-land"]')!.getAttribute('d')).toMatch(/^M/);
   });
 
-  it('keys each shape with its owner and continent, without inline colours', async () => {
+  it('keys each shape with its owner and continent, without inline colors', async () => {
     const state = viewOf('CLASSIC_42');
     await render(state);
     const node = element.querySelector('[data-part="territory-node"][data-territory="brazil"]')!;
@@ -59,7 +59,7 @@ describe('MapCanvasComponent', () => {
     expect(badge.textContent!.trim()).toBe(String(state.territories.egypt.armies));
   });
 
-  it('draws sea routes only between neighbours that share no border', async () => {
+  it('draws sea routes only between neighbors that share no border', async () => {
     await render(viewOf('CLASSIC_42'));
     const routes = [...element.querySelectorAll('[data-part="route-line"]')].map((r) =>
       r.getAttribute('data-route'),
@@ -97,5 +97,34 @@ describe('MapCanvasComponent', () => {
     expect(hawaii.querySelector('[data-part="island-halo"]')).not.toBeNull();
     const brazil = element.querySelector('[data-part="territory-node"][data-territory="brazil"]')!;
     expect(brazil.querySelector('[data-part="island-halo"]')).toBeNull();
+  });
+
+  it('tags the svg with the view and each territory with its paint level', async () => {
+    const state = viewOf('CLASSIC_42');
+    await render(state, { view: 'TROOP_STRENGTH', viewerId: 'p1' });
+    expect(element.querySelector('svg')!.getAttribute('data-view')).toBe('TROOP_STRENGTH');
+    const levels = [...element.querySelectorAll('[data-part="territory-node"]')].map((n) =>
+      n.getAttribute('data-level'),
+    );
+    expect(levels.every((l) => l !== null && Number(l) >= 0 && Number(l) <= 5)).toBe(true);
+  });
+
+  it('shows the continent legend with bonuses in the CONTINENTS view only', async () => {
+    await render(viewOf('CLASSIC_42'), { view: 'CONTINENTS' });
+    const items = element.querySelectorAll('[data-part="legend"] [data-continent]');
+    expect(items.length).toBe(6);
+    expect(element.querySelector('[data-part="legend"]')!.textContent).toContain('+7');
+
+    await render(viewOf('CLASSIC_42'), { view: 'POLITICAL' });
+    expect(element.querySelector('[data-part="legend"]')).toBeNull();
+  });
+
+  it('highlights the cards held by the viewer', async () => {
+    const state = viewOf('CLASSIC_42');
+    state.players[0].cards = [{ id: 'c1', territoryId: 'egypt', symbol: 'CAVALRY' }];
+    await render(state, { view: 'CARDS_HELD', viewerId: 'p1' });
+    const egypt = element.querySelector('[data-part="territory-node"][data-territory="egypt"]')!;
+    expect(egypt.hasAttribute('data-highlight')).toBe(true);
+    expect(element.querySelectorAll('[data-part="territory-node"][data-highlight]').length).toBe(1);
   });
 });

@@ -2,7 +2,7 @@
 export interface TerritoryGeometry {
   /** SVG path data of every polygon of the territory. */
   readonly d: string;
-  /** Visual centre of the largest polygon: army badge and label position. */
+  /** Visual center of the largest polygon: army badge and label position. */
   readonly anchor: { readonly x: number; readonly y: number };
   /** Bounding box of the kept polygons, used as card silhouette viewBox. */
   readonly bbox: {

@@ -17,6 +17,7 @@ import { ElectionAuctionComponent } from '../election-auction/election-auction.c
 import { HudComponent } from '../hud/hud';
 import { PHASE_LABELS, VICTORY_LABELS } from '../hud/hud-labels';
 import { DeployQuotaBadge, MapCanvasComponent } from '../map-canvas/map-canvas';
+import { MapView } from '@app/map-art/map-view-paint';
 
 /** Armies per step under ROUND_ROBIN_3 (D4). */
 const ROUND_ROBIN_STEP = 3;
@@ -43,6 +44,9 @@ export class MapBoardComponent {
 
   readonly gameState = this.gateway.state;
   readonly activePlayer = this.gateway.activePlayer;
+
+  /** Map view chosen in the HUD; local to this screen, not game state. */
+  readonly mapView = signal<MapView>('POLITICAL');
 
   readonly sourceId = signal<TerritoryId | null>(null);
   readonly targetId = signal<TerritoryId | null>(null);

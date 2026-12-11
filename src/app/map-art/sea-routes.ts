@@ -5,7 +5,7 @@ import {
   TERRITORY_GEOMETRY,
 } from './territory-geometry.generated';
 
-/** A dashed line between two neighbours whose shapes do not touch. */
+/** A dashed line between two neighbors whose shapes do not touch. */
 export interface SeaRoute {
   /** Pair key, the two ids sorted and joined by `--`; shared by both halves of a wrap-around. */
   readonly route: string;
@@ -22,9 +22,10 @@ export interface SeaRoute {
 /** How far a wrap-around half reaches past its anchor towards the map edge. */
 const WRAP_STUB = 70;
 
+/** Sorted pair keys of territories whose shapes share a border. */
 const contactKeys = new Set(TERRITORY_CONTACTS.map(([a, b]) => [a, b].sort().join('--')));
 
-/** Neighbour pairs of the graph that share no land border, as lines between anchors. */
+/** Neighbor pairs of the graph that share no land border, as lines between anchors. */
 export function buildSeaRoutes(graph: MapGraph): SeaRoute[] {
   const routes: SeaRoute[] = [];
   const seen = new Set<string>();
@@ -37,9 +38,10 @@ export function buildSeaRoutes(graph: MapGraph): SeaRoute[] {
         continue;
       }
 
-      seen.add(route);
       const a = TERRITORY_GEOMETRY[from.id].anchor;
       const b = TERRITORY_GEOMETRY[toId].anchor;
+
+      seen.add(route);
 
       if (Math.abs(a.x - b.x) <= MAP_VIEWBOX.width / 2) {
         routes.push({
@@ -52,11 +54,13 @@ export function buildSeaRoutes(graph: MapGraph): SeaRoute[] {
           y2: b.y,
           isWrapAround: false,
         });
+
         continue;
       }
 
       const [west, east] = a.x < b.x ? [a, b] : [b, a];
       const [westId, eastId] = a.x < b.x ? [from.id, toId] : [toId, from.id];
+
       routes.push(
         {
           route,

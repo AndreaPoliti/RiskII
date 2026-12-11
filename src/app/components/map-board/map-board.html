@@ -1,5 +1,5 @@
 <div data-part="risk-board-container">
-  <app-hud />
+  <app-hud [(mapView)]="mapView" />
 
   <!-- Map -->
   <div data-part="map-viewport">
@@ -9,6 +9,8 @@
       [targetId]="targetId()"
       [validTargets]="validTargets()"
       [quotas]="deployQuotas()"
+      [view]="mapView()"
+      [viewerId]="gateway.myViewerPlayer().id"
       (territorySelect)="onTerritoryClick($event)"
     />
 

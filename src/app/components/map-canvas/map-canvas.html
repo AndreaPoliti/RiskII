@@ -2,6 +2,7 @@
   [attr.viewBox]="viewBox"
   data-part="map-svg"
   role="group"
+  [attr.data-view]="view()"
   [attr.aria-label]="'map.label' | translate"
 >
   <defs>
@@ -33,7 +34,7 @@
   <path [attr.d]="unclaimedD" data-part="unclaimed-land" />
   <path [attr.d]="inertLandD()" data-part="inert-land" />
 
-  <!-- Sea routes between neighbours that share no border -->
+  <!-- Sea routes between neighbors that share no border -->
   <g data-part="routes-layer">
     @for (r of seaRoutes(); track r.route + r.from) {
       <line
@@ -60,6 +61,8 @@
         [attr.data-source]="sourceId() === t.id ? '' : null"
         [attr.data-target]="targetId() === t.id ? '' : null"
         [attr.data-valid-target]="validTargets().has(t.id) ? '' : null"
+        [attr.data-level]="paint()[t.id].level"
+        [attr.data-highlight]="paint()[t.id].highlight ? '' : null"
         (click)="territorySelect.emit(t.id)"
       >
         <title>{{ t.name }}</title>
@@ -135,6 +138,55 @@
       </g>
     }
   </g>
+
+  <!-- Legend of the current view, in the bottom-left corner outside the globe -->
+  @if (view() === 'CONTINENTS') {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + legendY + ')'">
+      <rect width="150" height="112" rx="3" data-part="legend-frame" />
+      @for (c of continents(); track c.id; let i = $index) {
+        <g [attr.data-continent]="c.id" [attr.transform]="'translate(10 ' + (16 + i * 16) + ')'">
+          <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+          <text x="18" data-part="legend-text">
+            {{ 'mapView.continentBonus' | translate: { name: c.name, bonus: c.bonusArmies } }}
+          </text>
+        </g>
+      }
+    </g>
+  }
+
+  @if (scaleLegend(); as scale) {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + (legendY + 62) + ')'">
+      <rect width="170" height="50" rx="3" data-part="legend-frame" />
+      @for (level of levels; track level) {
+        <rect
+          [attr.x]="10 + level * 25"
+          y="10"
+          width="25"
+          height="12"
+          data-part="legend-swatch"
+          [attr.data-level]="level"
+        />
+      }
+      <text x="10" y="38" data-part="legend-text">{{ scale.low | translate }}</text>
+      <text x="160" y="38" text-anchor="end" data-part="legend-text">
+        {{ scale.high | translate }}
+      </text>
+    </g>
+  }
+
+  @if (view() === 'CARDS_HELD') {
+    <g data-part="legend" [attr.transform]="'translate(24 ' + (legendY + 62) + ')'">
+      <rect width="190" height="50" rx="3" data-part="legend-frame" />
+      <g transform="translate(10 18)" data-level="1" data-highlight>
+        <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+        <text x="18" data-part="legend-text">{{ 'mapView.cardsOwned' | translate }}</text>
+      </g>
+      <g transform="translate(10 36)" data-level="0" data-highlight>
+        <rect y="-8" width="12" height="10" data-part="legend-swatch" />
+        <text x="18" data-part="legend-text">{{ 'mapView.cardsHeld' | translate }}</text>
+      </g>
+    </g>
+  }
 
   <!-- Vignette, paper grain and ornaments -->
   <rect [attr.width]="width" [attr.height]="height" data-part="vignette" />
