@@ -60,16 +60,18 @@ Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are
 | Aspect | Detail |
 | --- | --- |
 | In scope | 1 card per map territory plus 2 jokers, sets of three, `ASCENDING` or `FIXED_SET` values, +2 bonus on each owned card territory, one set per turn. |
-| Out of scope | Manual card choice in the UI. |
-| Files | `rules/cards.helper.ts`, `risk-engine.ts` (`handleTradeCards`). |
+| Out of scope | None. |
+| Files | `rules/cards.helper.ts`, `risk-engine.ts` (`handleTradeCards`), `components/card-hand/`, `components/territory-card/`. |
 
 - A valid set is three equal symbols or three different symbols. `ASCENDING` also accepts any set with a joker.
   `FIXED_SET` accepts only one joker with two equal cards.
 - `FIXED_SET` pays artillery 4, infantry 6, cavalry 8, one of each 10, joker and two equal 12.
 - Trading is allowed only in `DEPLOY`, once per turn, and adds armies to the reinforcement pool.
-  After a set the "Gioca Tris" button stays disabled until the next turn.
+  After a set the trade button stays disabled until the next turn.
 - Traded cards go to the discard pile, which is reshuffled when the deck runs out.
-- The UI offers the first valid set found in hand through the "Gioca Tris" button.
+- The player picks three cards in the hand. The trade button turns on only for a valid set (`isValidCardSet`)
+  and shows its value (`getCardTradeBonus`). Each card shows the territory silhouette, its symbol and a +2
+  badge when the viewer owns the territory.
 - The HUD shows the value of the next trade.
 
 ## 5. Attack (`ATTACK`)
@@ -212,7 +214,7 @@ Guests cannot save or load. Their screen shows the host's state.
 
 | Aspect | Detail |
 | --- | --- |
-| In scope | Antique world map with real territory shapes, wax-seal army badges, sea routes, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card tray, mission panel, error banner. |
+| In scope | Antique world map with real territory shapes, wax-seal army badges, sea routes, wrap-around Pacific routes, phase HUD, setup panels, auction panel, card hand, mission panel, error banner. |
 | Out of scope | Animated attack arrows. |
 | Files | `components/map-board/`, `components/map-canvas/`, `components/hud/`, `map-art/`, `components/election-auction/`, `services/ui/player-color-sheet.service.ts`, `scripts/map/`. |
 
@@ -230,7 +232,7 @@ Guests cannot save or load. Their screen shows the host's state.
 - A route whose endpoints are more than half the map apart is drawn as two short stubs towards the map edges.
 - Valid targets for the selected source get a marching dashed red border.
 - The top HUD shows turn, phase, next trade value, victory goal and each player's territory and card counts.
-- The card tray shows the local viewer's cards, or the active player's cards offline after the HotSeat handoff.
+- The card hand shows the local viewer's cards, or the active player's cards offline after the HotSeat handoff.
 - While another player or the AI acts, the panel shows whose turn it is and a "last battle" button.
 - Player colors come from a constructable stylesheet keyed by `data-player` and `data-slot`.
   Ids and colors that are not a plain id and a hex color are dropped.

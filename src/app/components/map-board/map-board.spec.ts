@@ -171,11 +171,21 @@ describe('MapBoardComponent rule options', () => {
       }));
     });
     const tradeButton = () => element.querySelector<HTMLButtonElement>('[data-part="trade-set"]')!;
+    const pickThree = async () => {
+      for (const button of [
+        ...element.querySelectorAll<HTMLButtonElement>('[data-part="territory-card"]'),
+      ].slice(0, 3)) {
+        button.click();
+      }
+      await fixture.whenStable();
+    };
 
+    await pickThree();
     expect(tradeButton().disabled).toBe(false);
     tradeButton().click();
     await fixture.whenStable();
 
+    await pickThree();
     expect(tradeButton().disabled).toBe(true);
   });
 

@@ -32,8 +32,8 @@ territory names in the i18n catalog.
 
 ## WS3 Cards
 
-- [ ] WS3-T1 `territory-card` with silhouette and symbol.
-- [ ] WS3-T2 `card-hand` with manual selection of 3 cards validated by `isValidCardSet`.
+- [x] WS3-T1 `territory-card` with silhouette and symbol.
+- [x] WS3-T2 `card-hand` with manual selection of 3 cards validated by `isValidCardSet`.
 
 ## WS4 Battle and arrows
 

@@ -1,0 +1,60 @@
+/*
+ * Card hand: the viewer's cards fanned on a parchment strip, with the trade button.
+ * Element and [data-part] / [data-*] selectors only.
+ */
+
+section {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 0.5rem 0.8rem 0.6rem;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+}
+
+header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-width: 7rem;
+}
+
+[data-part='tray-title'] {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+}
+
+[data-part='pick-hint'] {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+ul {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.6rem 0 0;
+  list-style: none;
+}
+
+[data-part='trade-set'] {
+  align-self: center;
+  padding: 0.45rem 0.8rem;
+  background: var(--seal-red);
+  color: var(--parchment);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    background: var(--parchment-deep);
+    color: var(--ink-soft);
+    border-color: var(--sepia);
+    cursor: not-allowed;
+  }
+}

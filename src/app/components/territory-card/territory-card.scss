@@ -1,0 +1,101 @@
+/*
+ * Territory card: a small paper card with the territory silhouette, the symbol and the name.
+ * Element and [data-part] / [data-*] selectors only; aria-pressed marks the selection.
+ */
+
+button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: 5.4rem;
+  height: 7.4rem;
+  padding: 0.35rem 0.3rem;
+  background:
+    radial-gradient(circle at 30% 20%, rgb(255 255 255 / 45%), transparent 60%), var(--parchment);
+  border: 1px solid var(--sepia);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 3px var(--parchment),
+    inset 0 0 0 4px var(--ink-soft),
+    0 2px 4px rgb(58 40 22 / 35%);
+  color: var(--ink);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+  }
+
+  &[aria-pressed='true'] {
+    transform: translateY(-10px);
+    box-shadow:
+      inset 0 0 0 3px var(--parchment),
+      inset 0 0 0 4px var(--seal-red),
+      0 6px 12px rgb(58 40 22 / 45%);
+  }
+}
+
+[data-part='silhouette'] {
+  width: 100%;
+  height: 2.6rem;
+
+  & path {
+    fill: var(--parchment-dark);
+    stroke: var(--ink);
+    stroke-width: 0.8;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+[data-part='card-symbol'] {
+  width: 1.8rem;
+  height: 1.8rem;
+  fill: var(--ink);
+}
+
+[data-symbol='WILD'] [data-part='card-symbol'] {
+  width: 3rem;
+  height: 3rem;
+  margin: auto 0;
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 0.6;
+}
+
+[data-part='eye'],
+[data-part='wheel'] {
+  fill: var(--parchment);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+[data-part='card-name'] {
+  margin-top: auto;
+  font-size: 0.72rem;
+  font-style: italic;
+  line-height: 1.05;
+  text-align: center;
+}
+
+[data-part='owned-badge'] {
+  position: absolute;
+  top: -0.45rem;
+  left: -0.45rem;
+  padding: 0.05rem 0.3rem;
+  background: var(--gold);
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
