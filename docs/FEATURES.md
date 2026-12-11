@@ -1,6 +1,6 @@
 # Features
 
-This page describes version 0.3.0. Each feature has a scope table and a list of behaviors.
+This page describes version 0.4.0. Each feature has a scope table and a list of behaviors.
 The "Out of scope" row names what the feature does not do today, including items that [SPEC.md](SPEC.md) plans.
 Exact rule formulas are in [GAME-RULES.md](GAME-RULES.md). Engine signatures are in [ENGINE-API.md](ENGINE-API.md).
 

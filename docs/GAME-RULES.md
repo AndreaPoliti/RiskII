@@ -1,6 +1,6 @@
 # Game rules as implemented
 
-This page describes the rules that `RiskEngine` enforces in version 0.3.0. Only the Classic mode exists.
+This page describes the rules that `RiskEngine` enforces in version 0.4.0. Only the Classic mode exists.
 Every rule notes the matching [SPEC.md](SPEC.md) section and whether the code follows it.
 Decision ids such as D5 refer to the decision log of [RISIKO-ALIGNMENT.md](RISIKO-ALIGNMENT.md).
 
