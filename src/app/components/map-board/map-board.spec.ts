@@ -92,6 +92,7 @@ describe('MapBoardComponent setup and goals', () => {
   it('shows the viewer mission', async () => {
     const { element } = await startWith({ victoryCondition: 'MISSION' });
     expect(element.querySelector('[data-part="mission"]')?.textContent?.trim()).toBeTruthy();
+    expect(element.querySelector('details[data-part="mission"] > summary')).not.toBeNull();
   });
 
   it('marks the own pending capital', async () => {

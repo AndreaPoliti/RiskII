@@ -1,0 +1,93 @@
+@use '../../../styles/breakpoints' as bp;
+
+/*
+ * Lobby on phones: a full-screen sheet whose columns stack and whose rows wrap.
+ * Split from game-lobby.component.scss to keep each stylesheet within the style budget.
+ */
+
+@media #{bp.$compact} {
+  [data-part='backdrop'] {
+    padding: 0;
+  }
+
+  [data-part='modal'] {
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+
+  [data-part='lobby-header'] {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.6rem 0.8rem;
+    padding-top: max(0.6rem, env(safe-area-inset-top));
+  }
+
+  [data-part='header-group'] {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-part='p2p-bar'] {
+    padding: 0.6rem 0.8rem;
+  }
+
+  [data-part='p2p-group'],
+  [data-part='p2p-active-bar'] {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-part='p2p-input'] {
+    flex: 1;
+    min-width: 7rem;
+  }
+
+  [data-part='lobby-columns'] {
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 0.8rem;
+    padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
+  }
+
+  [data-part='lobby-card'] {
+    flex: none;
+    padding: 0.75rem;
+
+    &[data-column='setup'],
+    &[data-column='saves'] {
+      flex: none;
+    }
+  }
+
+  [data-part='slot-row'],
+  [data-part='save-item'] {
+    flex-wrap: wrap;
+  }
+
+  [data-part='name-input'] {
+    flex: 1;
+    min-width: 7rem;
+    width: auto;
+  }
+
+  [data-part='saves-list'] {
+    max-height: none;
+  }
+}
+
+@media #{bp.$touch} {
+  button,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='color']) {
+    min-height: 2.75rem;
+    box-sizing: border-box;
+  }
+
+  /* 16px and up: iOS does not zoom the page when a field takes focus */
+  input,
+  select {
+    font-size: 1rem;
+  }
+}

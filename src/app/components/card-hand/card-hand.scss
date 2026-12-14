@@ -1,24 +1,27 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * Card hand: the viewer's cards fanned on a parchment strip, with the trade button.
  * Element and [data-part] / [data-*] selectors only.
  */
 
-section {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.75rem;
-  padding: 0.5rem 0.8rem 0.6rem;
+details {
+  padding: 0.4rem 0.8rem;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
   box-shadow: var(--panel-shadow);
 }
 
-header {
+summary {
+  cursor: pointer;
+}
+
+section {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  max-width: 7rem;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding-bottom: 0.2rem;
 }
 
 [data-part='tray-title'] {
@@ -27,6 +30,8 @@ header {
 }
 
 [data-part='pick-hint'] {
+  align-self: center;
+  max-width: 6rem;
   font-size: 0.8rem;
   font-style: italic;
   color: var(--ink-soft);
@@ -56,5 +61,45 @@ ul {
     color: var(--ink-soft);
     border-color: var(--sepia);
     cursor: not-allowed;
+  }
+}
+
+/* Phone: the hint sits on its own line and the cards scroll sideways */
+@media #{bp.$compact} {
+  section {
+    flex-wrap: wrap;
+    gap: 0.4rem 0.6rem;
+  }
+
+  [data-part='pick-hint'] {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  ul {
+    max-width: 100%;
+    overflow-x: auto;
+    padding-top: 0.7rem;
+  }
+}
+
+@media #{bp.$touch} {
+  summary,
+  [data-part='trade-set'] {
+    min-height: 2.75rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  summary::before {
+    content: '▸';
+  }
+
+  details[open] summary::before {
+    content: '▾';
   }
 }

@@ -69,7 +69,7 @@ const ORIGINAL_MAX_PLAYERS = 6;
 @Component({
   imports: [CommonModule, FormsModule, TranslatePipe],
   selector: 'app-game-lobby',
-  styleUrl: './game-lobby.component.scss',
+  styleUrls: ['./game-lobby.component.scss', './game-lobby-compact.scss'],
   templateUrl: './game-lobby.component.html',
 })
 /** Lobby: rule presets, match settings, player seats, P2P room and saves. */

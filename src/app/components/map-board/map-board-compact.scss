@@ -1,0 +1,104 @@
+@use '../../../styles/breakpoints' as bp;
+@use '../../map-art/map-viewbox.generated' as viewbox;
+
+/*
+ * Map board on phones and touch screens: tighter frame, folding panels in the corners
+ * and a bottom HUD whose controls wrap instead of overflowing.
+ * Split from map-board.scss to keep each stylesheet within the style budget.
+ */
+
+@media #{bp.$compact} {
+  [data-part='map-viewport'] {
+    padding: 0.2rem;
+  }
+
+  app-map-canvas {
+    width: min(100cqw - 0.4rem, (100cqh - 0.4rem) * viewbox.$map-aspect);
+    border-width: 2px;
+  }
+
+  [data-part='mission'] {
+    top: 6px;
+    right: 8px;
+    max-width: min(260px, 100% - 1rem);
+    padding: 0.3rem 0.6rem;
+    font-size: 0.9rem;
+  }
+
+  /* Leaves room for the zoom buttons on the right */
+  app-card-hand {
+    bottom: 6px;
+    left: 8px;
+    max-width: calc(100% - 4.5rem);
+  }
+
+  [data-part='error-banner'] {
+    top: auto;
+    bottom: 6px;
+    left: 8px;
+    right: 8px;
+  }
+
+  [data-part='hud-bottom'] {
+    min-height: 0;
+    padding: 0.45rem 0.6rem;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+  }
+
+  [data-part='phase-panel'] {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+
+    & h3 {
+      flex-wrap: wrap;
+      font-size: 1rem;
+    }
+  }
+
+  [data-part='formula-hint'],
+  [data-part='setup-step'] {
+    font-size: 0.8rem;
+  }
+
+  [data-part='action-buttons'] {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  [data-part='slider-group'] {
+    flex-wrap: wrap;
+    width: 100%;
+    box-sizing: border-box;
+
+    & input[type='range'] {
+      flex: 1;
+      min-width: 6rem;
+      width: auto;
+    }
+  }
+
+  button {
+    font-size: 0.88rem;
+    padding: 0.4rem 0.65rem;
+  }
+}
+
+/* Short landscape: the hints give their row back to the map */
+@media #{bp.$short} {
+  [data-part='formula-hint'] {
+    display: none;
+  }
+}
+
+@media #{bp.$touch} {
+  button,
+  [data-part='num-input'],
+  [data-part='mission'] summary {
+    min-height: 2.75rem;
+  }
+
+  [data-part='num-input'] {
+    box-sizing: border-box;
+    font-size: 1rem; /* 16px and up: iOS does not zoom the page on focus */
+  }
+}
