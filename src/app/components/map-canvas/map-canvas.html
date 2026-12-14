@@ -1,9 +1,16 @@
 <svg
-  [attr.viewBox]="viewBox"
+  #mapSvg
+  [attr.viewBox]="viewBox()"
   data-part="map-svg"
   role="group"
   [attr.data-view]="view()"
   [attr.aria-label]="'map.label' | translate"
+  (wheel)="onWheel($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (pointerleave)="onPointerUp($event)"
 >
   <defs>
     <pattern id="sea-waves" width="28" height="14" patternUnits="userSpaceOnUse">
@@ -74,7 +81,7 @@
         [attr.data-valid-target]="validTargets().has(t.id) ? '' : null"
         [attr.data-level]="paint()[t.id].level"
         [attr.data-highlight]="paint()[t.id].highlight ? '' : null"
-        (click)="territorySelect.emit(t.id)"
+        (click)="select(t.id)"
       >
         <title>{{ t.name }}</title>
         <path [attr.d]="t.d" data-part="territory-shape" />
@@ -120,7 +127,7 @@
         [attr.data-player]="state().territories[t.id].ownerId"
         [attr.data-source]="sourceId() === t.id ? '' : null"
         [attr.transform]="'translate(' + t.anchor.x + ' ' + t.anchor.y + ')'"
-        (click)="territorySelect.emit(t.id)"
+        (click)="select(t.id)"
       >
         <circle r="10.5" data-part="seal" />
         <circle r="8" data-part="seal-rim" />
@@ -233,3 +240,40 @@
     </g>
   </g>
 </svg>
+
+<!-- Zoom buttons; pinch, drag and the wheel do the same on the map itself -->
+<menu data-part="zoom-controls" [attr.aria-label]="'map.zoomLabel' | translate">
+  <li>
+    <button
+      type="button"
+      data-zoom="in"
+      [attr.aria-label]="'map.zoomIn' | translate"
+      [disabled]="isMaxZoom()"
+      (click)="zoomIn()"
+    >
+      +
+    </button>
+  </li>
+  <li>
+    <button
+      type="button"
+      data-zoom="out"
+      [attr.aria-label]="'map.zoomOut' | translate"
+      [disabled]="!isZoomed()"
+      (click)="zoomOut()"
+    >
+      &minus;
+    </button>
+  </li>
+  <li>
+    <button
+      type="button"
+      data-zoom="reset"
+      [attr.aria-label]="'map.zoomReset' | translate"
+      [disabled]="!isZoomed()"
+      (click)="resetZoom()"
+    >
+      &#x2922;
+    </button>
+  </li>
+</menu>

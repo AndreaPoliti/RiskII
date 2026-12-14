@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * Battle modal, lower half: dice arena, duel outcomes, conquest banner and footer controls.
  * Split from battle-modal.scss to keep each stylesheet within the style budget.
@@ -104,4 +106,15 @@
   min-width: 2rem;
   font-weight: 700;
   text-align: center;
+}
+
+@media #{bp.$compact} {
+  [data-part='dice-arena'] {
+    gap: 0.4rem;
+    padding: 0.5rem;
+  }
+
+  [data-part='modal-attack-actions'] {
+    flex-wrap: wrap;
+  }
 }

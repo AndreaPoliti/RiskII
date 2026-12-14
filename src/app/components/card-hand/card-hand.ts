@@ -3,6 +3,7 @@ import { buildMapGraph } from '@engine/map/map-graph.helper';
 import { PlayerViewState, TerritoryCard } from '@engine/models/game.models';
 import { getCardTradeBonus, isValidCardSet } from '@engine/rules/cards.helper';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
+import { isCompactScreen } from '@services/ui/compact-screen';
 import { TerritoryCardComponent } from '../territory-card/territory-card';
 
 /** Cards in a trade set. */
@@ -25,6 +26,9 @@ export class CardHandComponent {
   readonly canTrade = input(false);
 
   readonly trade = output<[string, string, string]>();
+
+  /** Folded on a phone so the map stays in view; the player opens it from its title. */
+  readonly startsOpen = !isCompactScreen();
 
   readonly graph = computed(() => buildMapGraph(this.state().mapVariant));
 

@@ -27,10 +27,6 @@ button {
     transform 0.15s ease,
     box-shadow 0.15s ease;
 
-  &:hover {
-    transform: translateY(-4px);
-  }
-
   &[aria-pressed='true'] {
     transform: translateY(-10px);
     box-shadow:
@@ -92,6 +88,16 @@ button {
   border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 700;
+}
+
+@media (hover: hover) {
+  button:hover {
+    transform: translateY(-4px);
+  }
+
+  button[aria-pressed='true']:hover {
+    transform: translateY(-10px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

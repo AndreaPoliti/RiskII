@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * Battle modal: a parchment dispatch over the map with the two generals and the actions.
  * Element and [data-part] / [data-*] selectors only; generals take --player-color by [data-player].
@@ -162,4 +164,41 @@ button[data-variant='secondary'] {
 button[data-variant='next-phase'] {
   background: var(--continent-europe);
   color: var(--parchment);
+}
+
+/* Phone: covers the whole screen, not just the small map box, and scrolls when taller */
+@media #{bp.$compact} {
+  [data-part='combat-modal-backdrop'] {
+    position: fixed;
+    padding: 0.5rem;
+  }
+
+  [data-part='combat-modal'] {
+    width: 100%;
+    max-height: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+
+  [data-part='combatants-row'] {
+    gap: 0.4rem;
+  }
+
+  [data-part='combatant-box'] {
+    min-width: 0;
+    padding: 0.4rem 0.55rem;
+
+    & h4 {
+      font-size: 1rem;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+@media #{bp.$touch} {
+  button {
+    min-height: 2.75rem;
+  }
 }

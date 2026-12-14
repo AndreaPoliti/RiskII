@@ -10,6 +10,7 @@ import {
   TerritoryDeployQuotaInfo,
 } from '@engine/rules/reinforcements.helper';
 import { GAME_SESSION_GATEWAY } from '@services/gateway/game-session.gateway';
+import { isCompactScreen } from '@services/ui/compact-screen';
 import { formatList, MessageKey, translate } from '@app/i18n/translate';
 import { TranslatePipe } from '@app/i18n/translate.pipe';
 import { BattleModalComponent } from '../battle-modal/battle-modal';
@@ -35,7 +36,7 @@ const ROUND_ROBIN_STEP = 3;
     TranslatePipe,
   ],
   selector: 'app-map-board',
-  styleUrl: './map-board.scss',
+  styleUrls: ['./map-board.scss', './map-board-compact.scss'],
   templateUrl: './map-board.html',
 })
 /** Game board: HUD, map canvas, combat report and the panel of the current phase. */
@@ -47,6 +48,9 @@ export class MapBoardComponent {
 
   readonly gameState = this.gateway.state;
   readonly activePlayer = this.gateway.activePlayer;
+
+  /** The mission panel starts folded on a phone, so the map stays in view. */
+  readonly missionStartsOpen = !isCompactScreen();
 
   /** Map view chosen in the HUD; local to this screen, not game state. */
   readonly mapView = signal<MapView>('POLITICAL');
