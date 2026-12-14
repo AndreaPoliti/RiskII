@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * Top HUD on a leather band: brand, turn pills, player chips and the lobby button.
  * Element and [data-part] / [data-*] selectors only.
@@ -149,5 +151,51 @@
 
   &:hover {
     background: rgb(176 138 50 / 25%);
+  }
+}
+
+/* Phone: one row that scrolls sideways, with the lobby button pinned at its end */
+@media #{bp.$compact} {
+  [data-part='hud-top'] {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 0.3rem 0.6rem;
+    padding-top: max(0.3rem, env(safe-area-inset-top));
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  [data-part='brand-group'],
+  [data-part='view-switch'] {
+    flex-shrink: 0;
+  }
+
+  [data-part='players-strip'] {
+    flex-wrap: nowrap;
+  }
+
+  [data-part='badge-title'] {
+    font-size: 1.05rem;
+    letter-spacing: 1px;
+  }
+
+  [data-part='lobby-toggle'] {
+    position: sticky;
+    right: 0;
+    flex-shrink: 0;
+    background: var(--leather);
+  }
+}
+
+@media #{bp.$touch} {
+  [data-part='view-switch'] label {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-inline: 0.7rem;
+  }
+
+  [data-part='lobby-toggle'] {
+    min-height: 2.5rem;
   }
 }

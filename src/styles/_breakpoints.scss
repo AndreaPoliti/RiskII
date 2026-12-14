@@ -1,0 +1,13 @@
+/*
+ * Shared media queries. $compact must match COMPACT_SCREEN_QUERY in
+ * src/services/ui/compact-screen.ts, which picks the initial state of the folding panels.
+ */
+
+/* Phone-sized: narrow portrait or short landscape */
+$compact: '(width <= 48rem), (height <= 30rem)';
+
+/* Short landscape: every row of height counts */
+$short: '(height <= 30rem)';
+
+/* Finger input: targets at least 44px */
+$touch: '(pointer: coarse)';

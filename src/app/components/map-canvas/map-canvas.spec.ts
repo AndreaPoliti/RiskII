@@ -145,4 +145,112 @@ describe('MapCanvasComponent', () => {
     await render(viewOf('CLASSIC_42'), { sourceId: 'brazil' });
     expect(element.querySelector('[data-part="attack-arrow"]')).toBeNull();
   });
+
+  describe('zoom and pan', () => {
+    const svg = () => element.querySelector('svg')!;
+    const viewBox = () => svg().getAttribute('viewBox')!.split(' ').map(Number);
+    const zoomButton = (which: 'in' | 'out' | 'reset') =>
+      element.querySelector<HTMLButtonElement>(
+        `[data-part="zoom-controls"] [data-zoom="${which}"]`,
+      )!;
+    const node = (id: string) =>
+      element.querySelector(`[data-part="territory-node"][data-territory="${id}"]`)!;
+
+    /** A pointer event that bubbles to the svg; jsdom may lack PointerEvent. */
+    function pointer(type: string, x: number, y: number, id = 1): Event {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: id });
+
+      return event;
+    }
+
+    async function renderSized() {
+      await render(viewOf('CLASSIC_42'));
+      // Half scale on screen: one pixel is two map units
+      svg().getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 600, height: 316, right: 600, bottom: 316 }) as DOMRect;
+    }
+
+    async function settle() {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('starts on the whole map, with zoom out and reset disabled', async () => {
+      await renderSized();
+      expect(viewBox()).toEqual([0, 0, 1200, 632]);
+      expect(zoomButton('out').disabled).toBe(true);
+      expect(zoomButton('reset').disabled).toBe(true);
+      expect(zoomButton('in').getAttribute('aria-label')).toBeTruthy();
+    });
+
+    it('zooms in on the center with the button and resets to the whole map', async () => {
+      await renderSized();
+      zoomButton('in').click();
+      await settle();
+      const [x, y, width, height] = viewBox();
+      expect(width).toBeLessThan(1200);
+      expect(x + width / 2).toBeCloseTo(600);
+      expect(y + height / 2).toBeCloseTo(316);
+      expect(zoomButton('reset').disabled).toBe(false);
+
+      zoomButton('reset').click();
+      await settle();
+      expect(viewBox()).toEqual([0, 0, 1200, 632]);
+    });
+
+    it('zooms with the wheel around the cursor', async () => {
+      await renderSized();
+      const wheel = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: -100,
+        clientX: 0,
+        clientY: 0,
+      });
+      svg().dispatchEvent(wheel);
+      await settle();
+      expect(wheel.defaultPrevented).toBe(true);
+      const [x, y, width] = viewBox();
+      expect(width).toBeLessThan(1200);
+      expect([x, y]).toEqual([0, 0]);
+    });
+
+    it('pans with a drag, and the drag does not select a territory', async () => {
+      const clicked: TerritoryId[] = [];
+      await renderSized();
+      fixture.componentInstance.territorySelect.subscribe((id) => clicked.push(id));
+      zoomButton('in').click();
+      await settle();
+      const [x0, y0] = viewBox();
+
+      node('brazil').dispatchEvent(pointer('pointerdown', 300, 150));
+      node('brazil').dispatchEvent(pointer('pointermove', 250, 140));
+      node('brazil').dispatchEvent(pointer('pointerup', 250, 140));
+      node('brazil').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await settle();
+
+      const [x1, y1] = viewBox();
+      expect(x1).toBeGreaterThan(x0);
+      expect(y1).toBeGreaterThan(y0);
+      expect(clicked).toEqual([]);
+
+      // A plain tap still selects
+      node('brazil').dispatchEvent(pointer('pointerdown', 250, 140));
+      node('brazil').dispatchEvent(pointer('pointerup', 250, 140));
+      node('brazil').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(clicked).toEqual(['brazil']);
+    });
+
+    it('zooms with a two-finger pinch', async () => {
+      await renderSized();
+      svg().dispatchEvent(pointer('pointerdown', 200, 150, 1));
+      svg().dispatchEvent(pointer('pointerdown', 400, 150, 2));
+      svg().dispatchEvent(pointer('pointermove', 500, 150, 2));
+      svg().dispatchEvent(pointer('pointerup', 500, 150, 2));
+      svg().dispatchEvent(pointer('pointerup', 200, 150, 1));
+      await settle();
+      expect(viewBox()[2]).toBeCloseTo(800);
+    });
+  });
 });

@@ -171,6 +171,10 @@ export const MESSAGES_IT = {
     cartoucheTitle: 'Orbis Terrarum',
     cartoucheSubtitle: 'Tabula belli ad usum ducum',
     north: 'N',
+    zoomLabel: 'Zoom della mappa',
+    zoomIn: 'Ingrandisci la mappa',
+    zoomOut: 'Riduci la mappa',
+    zoomReset: 'Mostra tutta la mappa',
   },
   mapView: {
     label: 'Vista mappa',

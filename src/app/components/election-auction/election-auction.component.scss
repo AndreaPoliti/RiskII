@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * ELECTION auction panel, shown in the bottom HUD during the open auction.
  * Element and [data-part] / [data-*] selectors only; player colors come from
@@ -109,5 +111,12 @@ button {
     display: flex;
     align-items: center;
     gap: 0.3rem;
+  }
+}
+
+@media #{bp.$touch} {
+  button {
+    min-height: 2.5rem;
+    padding-inline: 0.8rem;
   }
 }

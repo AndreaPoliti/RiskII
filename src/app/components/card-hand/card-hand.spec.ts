@@ -90,4 +90,26 @@ describe('CardHandComponent', () => {
     await click('a', 'b', 'd');
     expect(tradeButton().disabled).toBe(true);
   });
+
+  describe('collapsible tray', () => {
+    const tray = () => element.querySelector<HTMLDetailsElement>('details[data-part="card-hand"]')!;
+    const original = window.matchMedia;
+
+    afterEach(() => {
+      window.matchMedia = original;
+    });
+
+    it('starts open on a wide screen, titled in its summary', async () => {
+      window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+      await render();
+      expect(tray().open).toBe(true);
+      expect(tray().querySelector('summary')!.textContent).toContain('4');
+    });
+
+    it('starts closed on a compact screen, so the map stays visible', async () => {
+      window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia;
+      await render();
+      expect(tray().open).toBe(false);
+    });
+  });
 });
