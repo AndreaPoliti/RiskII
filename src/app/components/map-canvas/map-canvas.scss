@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 /*
  * Map canvas: territory shapes, seals, labels, routes and selection states.
  * Element and [data-part] / [data-*] selectors only. Owner tint mixes --player-color into the paper.
@@ -6,12 +8,15 @@
 /* The host sets the width; the SVG height follows the viewBox ratio */
 :host {
   display: block;
+  position: relative;
 }
 
+/* Pinch, drag and wheel zoom the map: the browser must not scroll or zoom the page instead */
 svg {
   display: block;
   width: 100%;
   height: auto;
+  touch-action: none;
 }
 
 /* ---- Territories ---- */
@@ -30,10 +35,13 @@ svg {
     stroke-width 0.15s ease;
 }
 
-[data-part='territory-node']:hover [data-part='territory-shape'] {
-  fill: color-mix(in oklab, var(--player-color, var(--parchment-deep)) 62%, var(--parchment));
-  stroke: var(--ink);
-  stroke-width: 1.1;
+/* Hover only where a pointer hovers: on touch it would stick after the tap */
+@media (hover: hover) {
+  [data-part='territory-node']:hover [data-part='territory-shape'] {
+    fill: color-mix(in oklab, var(--player-color, var(--parchment-deep)) 62%, var(--parchment));
+    stroke: var(--ink);
+    stroke-width: 1.1;
+  }
 }
 
 [data-part='territory-node'][data-source] [data-part='territory-shape'] {
@@ -179,6 +187,50 @@ svg {
   stroke-width: 2.2px;
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+/* ---- Zoom buttons, over the bottom-right corner of the map ---- */
+[data-part='zoom-controls'] {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    background: var(--parchment);
+    color: var(--ink);
+    border: 1px solid var(--sepia);
+    border-radius: var(--radius);
+    box-shadow: var(--panel-shadow);
+    font-family: var(--font-body);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  & button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@media #{bp.$touch} {
+  [data-part='zoom-controls'] button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
